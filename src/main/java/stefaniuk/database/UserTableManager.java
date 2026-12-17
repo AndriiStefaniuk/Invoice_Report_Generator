@@ -34,8 +34,8 @@ public class UserTableManager {
 
         checkConnectionValidity("signUp");
 
-        String sql ="INSERT INTO users (user_name, password, full_name, home_address, hst_number, hourly_rate) " +
-                "VALUES(?, ?, ?, ?, ?, ?)";
+        String sql ="INSERT INTO users (user_name, password, full_name, home_address, hst_number, hourly_rate, phone_number) " +
+                "VALUES(?, ?, ?, ?, ?, ?, ?)";
 
         try (PreparedStatement preparedStatement = connection.prepareStatement(sql)) {
 
@@ -46,6 +46,7 @@ public class UserTableManager {
             preparedStatement.setString(4, userData.getHomeAddress());
             preparedStatement.setString(5, userData.getHstNumber());
             preparedStatement.setDouble(6, userData.getHourlyRate());
+            preparedStatement.setString(7, userData.getPhoneNumber());
 
             int rowsInserted = preparedStatement.executeUpdate();
 
@@ -105,7 +106,7 @@ public class UserTableManager {
 
         checkConnectionValidity("fetchUserSettings");
 
-        String sql = "SELECT full_name, home_address, hst_number, hourly_rate FROM users WHERE id = ?";
+        String sql = "SELECT full_name, home_address, hst_number, hourly_rate, phone_number FROM users WHERE id = ?";
 
         try(PreparedStatement preparedStatement = connection.prepareStatement(sql)){
 
@@ -117,6 +118,7 @@ public class UserTableManager {
 
                     return new UserSettings(id,
                             resultSet.getString("full_name"),
+                            resultSet.getString("phone_number"),
                             resultSet.getString("home_address"),
                             resultSet.getString("hst_number"),
                             resultSet.getDouble("hourly_rate"));
@@ -143,9 +145,9 @@ public class UserTableManager {
         // getIDbyNameAndPassword() returns id -1 if no user found
         if(id == -1) return null;
 
-        checkConnectionValidity("fetchUserSettings");
+        checkConnectionValidity("fetchUserSettingsDto");
 
-        String sql = "SELECT user_name, full_name, home_address, hst_number, hourly_rate FROM users WHERE id = ?";
+        String sql = "SELECT user_name, full_name, home_address, hst_number, hourly_rate, phone_number FROM users WHERE id = ?";
 
         try(PreparedStatement preparedStatement = connection.prepareStatement(sql)){
 
@@ -157,6 +159,7 @@ public class UserTableManager {
                     String userName = resultSet.getString("user_name");
                     UserSettings settings = new UserSettings(id,
                             resultSet.getString("full_name"),
+                            resultSet.getString("phone_number"),
                             resultSet.getString("home_address"),
                             resultSet.getString("hst_number"),
                             resultSet.getDouble("hourly_rate"));
@@ -188,7 +191,7 @@ public class UserTableManager {
         checkConnectionValidity("updateUserSettings");
 
         String sql = "UPDATE users SET user_name = ?, password = ?, full_name = ?," +
-                " home_address = ?, hst_number = ?, hourly_rate = ? WHERE id = ?";
+                " home_address = ?, hst_number = ?, hourly_rate = ? , phone_number = ? WHERE id = ?";
 
         try (PreparedStatement preparedStatement = connection.prepareStatement(sql)) {
             // fills in ? placeholders in sql String with  values
@@ -198,7 +201,8 @@ public class UserTableManager {
             preparedStatement.setString(4, userData.getHomeAddress());
             preparedStatement.setString(5, userData.getHstNumber());
             preparedStatement.setDouble(6, userData.getHourlyRate());
-            preparedStatement.setInt(7, userID);
+            preparedStatement.setString(7, userData.getPhoneNumber());
+            preparedStatement.setInt(8, userID);
 
             preparedStatement.executeUpdate();
 
@@ -258,5 +262,3 @@ public class UserTableManager {
         }
     }
 }
-
-

@@ -7,14 +7,16 @@ public class UserSettings {
 
     private int id;
     private String fullName;
+    private String phoneNumber;
     private String homeAddress;
     private String hstNumber;
     private double hourlyRate;
 
 
-    public UserSettings(int id, String fullName, String homeAddress, String hstNumber, double hourlyRate) {
+    public UserSettings(int id, String fullName, String phoneNumber, String homeAddress, String hstNumber, double hourlyRate) {
         this.id = id;
         this.fullName = fullName;
+        this.phoneNumber = phoneNumber;
         this.homeAddress = homeAddress;
         this.hstNumber = hstNumber;
         this.hourlyRate = hourlyRate;
@@ -24,10 +26,6 @@ public class UserSettings {
         return id;
     }
 
-    public void setId(int id) {
-        this.id = id;
-    }
-
     public String getFullName() {
         return fullName;
     }
@@ -35,6 +33,10 @@ public class UserSettings {
     public void setFullName(String fullName) {
         this.fullName = fullName;
     }
+
+    public String getPhoneNumber() { return phoneNumber; }
+
+    public void setPhoneNumber(String phoneNumber) { this.phoneNumber = phoneNumber; }
 
     public String getHomeAddress() {
         return homeAddress;
@@ -52,9 +54,7 @@ public class UserSettings {
         this.hstNumber = hstNumber;
     }
 
-    public double getHourlyRate() {
-        return hourlyRate;
-    }
+    public double getHourlyRate() { return hourlyRate; }
 
     public void setHourlyRate(double hourlyRate) {
         this.hourlyRate = hourlyRate;
@@ -65,6 +65,7 @@ public class UserSettings {
         return "UserSettings{" +
                 "id=" + id +
                 ", fullName='" + fullName + '\'' +
+                ", phoneNumber='" + phoneNumber + '\'' +
                 ", homeAddress='" + homeAddress + '\'' +
                 ", hstNumber='" + hstNumber + '\'' +
                 ", hourlyRate=" + hourlyRate +

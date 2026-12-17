@@ -1,7 +1,5 @@
 package stefaniuk.database;
 
-
-import java.security.SecureRandom;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -17,7 +15,6 @@ import java.util.UUID;
 public class TokenTableManager {
 
     private Connection connection;
-    private static final SecureRandom SECURE_RANDOM = new SecureRandom();
     private final String alphaNumericCharacters = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
     private final int tokenLength = 32;
 
@@ -191,6 +188,3 @@ public class TokenTableManager {
     }
 
 }
-
-
-

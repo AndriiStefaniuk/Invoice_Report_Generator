@@ -194,7 +194,6 @@ public class ReportEntryTableManager {
 
             try(ResultSet resultSet = preparedStatement.executeQuery()){
                 while(resultSet.next()){
-                    int id = resultSet.getInt("id");
                     String[] siteAddressesArray = (String[]) resultSet.getArray("site_addresses").getArray();
                     List<String> siteAddressesList = Arrays.asList(siteAddressesArray);
 
@@ -211,7 +210,7 @@ public class ReportEntryTableManager {
                     String totalAmount = resultSet.getString("amount");
 
 
-                    reportDataList.add(new OutgoingReportDataDto(id, siteAddressesList, firstWeekStartDate, firstWeekEndDate,
+                    reportDataList.add(new OutgoingReportDataDto(siteAddressesList, firstWeekStartDate, firstWeekEndDate,
                             firstWeekHour, secondWeekStartDate, secondWeekEndDate, secondWeekHour, totalAmount));
                 }
             }

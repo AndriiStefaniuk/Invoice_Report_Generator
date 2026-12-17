@@ -240,6 +240,7 @@ public class Service {
 
 
     /**
+     * FOR TESTING PURPOSES ONLY
      * fetches the user settings, such as user's full name, HST number, hourly rate... from database
      * @param userId int object representing the unique number (user identifier in database)
      * @return populated UserSettings object or null if no user with provided ID is found

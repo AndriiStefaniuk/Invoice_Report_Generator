@@ -9,12 +9,15 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class UserRegistrationDto {
 
-    @JsonProperty("user_name")
+    @JsonProperty("username")
     private String userName;
     // stores the email as a username
 
     @JsonProperty("password")
     private String password;
+
+    @JsonProperty("phone_number")
+    private String phoneNumber;
 
     @JsonProperty("full_name")
     private String fullName;
@@ -34,9 +37,10 @@ public class UserRegistrationDto {
     /**
      * only for testing purposes, DON'T USE in actual coding
      */
-    public UserRegistrationDto(String userName, String password, String fullName, String homeAddress, String hstNumber, double hourlyRate) {
+    public UserRegistrationDto(String userName, String password, String phoneNumber,  String fullName, String homeAddress, String hstNumber, double hourlyRate) {
         this.userName = userName;
         this.password = password;
+        this.phoneNumber = phoneNumber;
         this.fullName = fullName;
         this.homeAddress = homeAddress;
         this.hstNumber = hstNumber;
@@ -92,4 +96,8 @@ public class UserRegistrationDto {
     public void setHourlyRate(double hourlyRate) {
         this.hourlyRate = hourlyRate;
     }
+
+    public String getPhoneNumber() { return phoneNumber; }
+
+    public void setPhoneNumber(String phoneNumber) { this.phoneNumber = phoneNumber; }
 }

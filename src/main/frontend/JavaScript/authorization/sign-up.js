@@ -850,7 +850,7 @@ function getHSTNumber(){
 
 function getUserRegistrationData() {
     return {
-        "user_name": emailField.value.trim().toLowerCase(),
+        "username": emailField.value.trim().toLowerCase(),
         "password": passwordField.value,
         "phone_number": getPhoneNumber(),
         "full_name": getFullName(),

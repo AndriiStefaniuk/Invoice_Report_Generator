@@ -17,7 +17,9 @@ public class SignInResponseDto {
     @JsonProperty("token")
     private String token;
 
-
+    /**
+     * Precondition: userSettings and token are not null and are populated
+     */
     public SignInResponseDto(UserSettingsResponseDto userSettings, String token) {
         this.userSettings = userSettings;
         this.token = token;

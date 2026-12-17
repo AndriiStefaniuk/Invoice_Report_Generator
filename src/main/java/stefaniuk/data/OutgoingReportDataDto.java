@@ -12,9 +12,6 @@ import java.util.List;
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class OutgoingReportDataDto {
 
-    @JsonProperty("id")
-    private int id;
-
     @JsonProperty("site_address_array")
     private List<String> siteAddressArray;
 
@@ -39,10 +36,9 @@ public class OutgoingReportDataDto {
     @JsonProperty("total_amount")
     private String totalAmount;
 
-    public OutgoingReportDataDto(int id, List<String> siteAddressArray, LocalDate firstWeekStartDate,
+    public OutgoingReportDataDto(List<String> siteAddressArray, LocalDate firstWeekStartDate,
                                  LocalDate firstWeekEndDate, double firstWeekHours, LocalDate secondWeekStartDate,
                                  LocalDate secondWeekEndDate, double secondWeekHours, String totalAmount) {
-        this.id = id;
         this.siteAddressArray = siteAddressArray;
         this.firstWeekStartDate = firstWeekStartDate;
         this.firstWeekEndDate = firstWeekEndDate;
@@ -54,14 +50,6 @@ public class OutgoingReportDataDto {
     }
 
     public OutgoingReportDataDto() {}
-
-    public int getId() {
-        return id;
-    }
-
-    public void setId(int id) {
-        this.id = id;
-    }
 
     public List<String> getSiteAddressArray() {
         return siteAddressArray;

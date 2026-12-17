@@ -16,6 +16,9 @@ public class UserSettingsResponseDto {
     @JsonProperty("full_name")
     private String fullName;
 
+    @JsonProperty("phone_number")
+    private String phoneNumber;
+
     @JsonProperty("home_address")
     private String homeAddress;
 
@@ -28,15 +31,17 @@ public class UserSettingsResponseDto {
     public UserSettingsResponseDto(String userName, UserSettings userSettings){
         this.userName = userName;
         this.fullName = userSettings.getFullName();
+        this.phoneNumber = userSettings.getPhoneNumber();
         this.homeAddress = userSettings.getHomeAddress();
         this.hstNumber = userSettings.getHstNumber();
         this.hourlyRate = userSettings.getHourlyRate();
 
     }
 
-    public UserSettingsResponseDto(String userName, String fullName, String homeAddress, String hstNumber, double hourlyRate) {
+    public UserSettingsResponseDto(String userName, String fullName, String phoneNumber, String homeAddress, String hstNumber, double hourlyRate) {
         this.userName = userName;
         this.fullName = fullName;
+        this.phoneNumber = phoneNumber;
         this.homeAddress = homeAddress;
         this.hstNumber = hstNumber;
         this.hourlyRate = hourlyRate;
@@ -59,6 +64,10 @@ public class UserSettingsResponseDto {
     public void setFullName(String fullName) {
         this.fullName = fullName;
     }
+
+    public String getPhoneNumber() { return phoneNumber; }
+
+    public void setPhoneNumber(String phoneNumber) { this.phoneNumber = phoneNumber;}
 
     public String getHomeAddress() {
         return homeAddress;
