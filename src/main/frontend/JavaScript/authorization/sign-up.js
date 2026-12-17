@@ -2,6 +2,7 @@ import { errorMessages } from './error-messages.js';
 
 const firstNameField = document.getElementById("firstName")
 const lastNameField = document.getElementById("lastName")
+const phoneNumberField = document.getElementById("phoneNumber")
 const emailField = document.getElementById("email")
 const passwordField = document.getElementById("password")
 const confirmPasswordField = document.getElementById("confirmPassword")
@@ -21,6 +22,7 @@ let attemptedRegister = false
 const inputFields = [
     firstNameField,
     lastNameField,
+    phoneNumberField,
     emailField,
     passwordField,
     confirmPasswordField,
@@ -37,6 +39,7 @@ const inputFields = [
 document.addEventListener('DOMContentLoaded', () => {
     addEventListeners();
     addPasswordListener();
+    addPhoneNumberListener();
     addHSTListener();
     addHourlyRateListener();
     addSubmitButtonListener();
@@ -64,7 +67,7 @@ function addPasswordListener() {
     confirmPasswordField.addEventListener("input", () => {
         if (attemptedRegister) {
             if (doPasswordsMatch()) {
-                removeMarkFieldError();
+                removeMarkFieldError(confirmPasswordField);
             } else {
                 markFieldError(confirmPasswordField, "passwordsDoNotMatch")
             }
@@ -104,7 +107,7 @@ function addHSTListener(){
     hstNumberField.addEventListener("input", () => {
         if (attemptedRegister) {
             if (isHSTValid(hstNumberField.value)) {
-                removeMarkFieldError();
+                removeMarkFieldError(hstNumberField);
             } else {
                 markFieldError(hstNumberField, "invalidHstNumber")
             }
@@ -112,6 +115,25 @@ function addHSTListener(){
     })
 }
 
+
+/**
+ * Binds input listener to the phoneNumberField after user attempted to register
+ * Listener actively checks if provided phone number is valid
+ * Side effects:
+ *  - if phone number is not valid, phoneNumberField is marked red, with warning label below
+ *  - if phone number is valid, phoneNumberField appears normal
+ */
+function addPhoneNumberListener(){
+    phoneNumberField.addEventListener("input", () => {
+        if (attemptedRegister) {
+            if (isPhoneNumberValid(phoneNumberField.value)) {
+                removeMarkFieldError(phoneNumberField);
+            } else {
+                markFieldError(phoneNumberField, "invalidPhoneNumber");
+            }
+        }
+    })
+}
 
 
 /**
@@ -458,32 +480,68 @@ function isEmailValid(email) {
     return regexEmail.test(email)
 }
 
+/**
+ - Checks whether phoneNumber is valid based on the following requirements:
+ -  - after removing formatting characters (spaces, dashes, parentheses, dots, and leading "+"), contains only digits
+ -  - length is exactly 10 digits (or 11 digits if starting with the country code "1")
+ -  - area code (first 3 digits) begins with a digit from 2 to 9
+ -  - area code is not a reserved N11 service code (second and third digits are not both "1")
+ -  - central office code (next 3 digits) begins with a digit from 2 to 9
+ -  - central office code is not a reserved N11 service code (fifth and sixth digits are not both "1")
+ -  - does not consist of 10 identical digits (e.g., "2222222222")
+ *
+ - @param {string} phoneNumber The phone number string to evaluate
+ - @returns true if phoneNumber satisfies all requirements, false otherwise
+ */
+function isPhoneNumberValid(phoneNumber) {
+    if (!phoneNumber || typeof phoneNumber !== "string") return false;
+
+    let cleaned = phoneNumber.trim();
+    if (cleaned.startsWith("+")) {
+        cleaned = cleaned.slice(1);
+    }
+    cleaned = cleaned.replaceAll(/[\s\-().]/g, "");
+
+    if (!/^\d+$/.test(cleaned)) return false;
+
+    if (cleaned.length === 11 && cleaned.startsWith("1")) {
+        cleaned = cleaned.slice(1);
+    }
+
+    if (cleaned.length !== 10) return false;
+
+    const regexPhoneNumber = /^[2-9](?!11)\d{2}[2-9](?!11)\d{6}$/;
+    const regexAllSameDigit = /^(\d)\1{9}$/;
+
+    return regexPhoneNumber.test(cleaned) && !regexAllSameDigit.test(cleaned);
+}
+
 
 /**
  * Checks whether streetAddress is valid based on the following requirements:
  *  - length is between 3 and 100 characters (after trimming)
  *  - must contain at least one digit
- *  - must contain at least one letter
- *  - allowed alphanumeric (a-z, A-Z, 0-9), spaces, and safe delimiters (-, ., ', #, /)
+ *  - must contain at least one letter (including French accented characters)
+ *  - allowed letters, digits (0-9), spaces, and safe delimiters (-, ., ', #, /)
  *  - alphanumeric start only
- *  - ends with  alphanumeric or "."
+ *  - ends with alphanumeric or "."
  *  - no consecutive identical delimiters (e.g., "--", "..", "//")
  * @param {string} street The street address string to evaluate
  * @returns {boolean} True if the street satisfies all requirements, false otherwise
  */
-function isStreetAddressValid(street){
-    if(!street || typeof street !== "string") return false
-    const trimmed = street.trim()
+function isStreetAddressValid(street) {
+    if (!street || typeof street !== "string") return false;
+    const trimmed = street.trim();
 
-    if(trimmed.length < 3 || trimmed.length > 100) return false
+    if (trimmed.length < 3 || trimmed.length > 100) return false;
 
-    if (!/\d/.test(trimmed) || !/[a-zA-Z]/.test(trimmed)) return false;
+    if (!/\d/.test(trimmed) || !/[\p{L}\p{M}]/u.test(trimmed)) return false;
 
-    const consecutiveDelimiters = /([-./'#])\1/
-    if(consecutiveDelimiters.test(trimmed)) return false
+    const consecutiveDelimiters = /([-./'#])\1/;
+    if (consecutiveDelimiters.test(trimmed)) return false;
 
-    const streetAddressPattern = /^[a-zA-Z\d][\dA-Za-z\-.,'#/\s]*[a-zA-Z\d.,]$/u
-    return streetAddressPattern.test(trimmed)
+    const streetAddressPattern = /^[\p{L}\p{M}\d][\d\p{L}\p{M}\-.,'#/\s]*[\p{L}\p{M}\d.,]$/u;
+    return streetAddressPattern.test(trimmed);
 }
 
 
@@ -491,27 +549,28 @@ function isStreetAddressValid(street){
 /**
  * Checks whether addressLine2 (Apt, Suite, Unit) is valid based on the following requirements:
  *  - optional field: completely empty string (0 characters after trimming) is valid
- *  - if provided, length is between 1 and 50 characters
+ *  - if provided, length is between 1 and 50 characters (after trimming)
  *  - contains only alphanumeric characters (a-z, A-Z, 0-9), spaces, and safe delimiters (#, -, ., /, ,)
  *  - start allowed: Alphanumeric or #
  *  - end allowed: Alphanumeric or .
- * @param {string} addressLine2  secondary address string to evaluate
+ * @param {string} addressLine2 secondary address string to evaluate
  * @returns {boolean} True if empty or satisfies all requirements, false otherwise
  */
-function isAddressLine2Valid(addressLine2){
-    if(!addressLine2 || typeof addressLine2 !== "string") return false
+function isAddressLine2Valid(addressLine2) {
+    if (typeof addressLine2 !== "string") return false;
 
-    if(addressLine2.trim().length === 0) return true
-    if(addressLine2.trim().length > 50) return false
-    if(addressLine2.trim().endsWith("#")) return false;
+    const trimmed = addressLine2.trim();
+    if (trimmed.length === 0) return true;
+    if (trimmed.length > 50) return false;
+    if (trimmed.endsWith("#")) return false;
 
-    const duplicateDelimitersRegex = /([#.,\/-])\1/
-    if(duplicateDelimitersRegex.test(addressLine2.trim())) return false
+    const duplicateDelimitersRegex = /([#.,\/-])\1/;
+    if (duplicateDelimitersRegex.test(trimmed)) return false;
 
-    if((addressLine2.trim().match(/#/g) || []).length > 1) return false
+    if ((trimmed.match(/#/g) || []).length > 1) return false;
 
-    const addressLine2Pattern = /^[A-Za-z0-9#]+[A-Za-z0-9 -.,\/]*[A-Za-z0-9.]$/u
-    return addressLine2Pattern.test(addressLine2)
+    const addressLine2Pattern = /^[A-Za-z0-9#](?:[A-Za-z0-9 \-.,\/]*[A-Za-z0-9.])?$/u;
+    return addressLine2Pattern.test(trimmed);
 }
 
 
@@ -667,7 +726,22 @@ function getFullName() {
     return first + " " + last;
 }
 
+/**
+ * Returns phone number in format XXX-XXX-XXXX
+ * Precondition: phone number passes isPhoneNumberValid check
+*/
+function getPhoneNumber(){
+    let cleaned = phoneNumberField.value.trim();
+    if (cleaned.startsWith("+")) {
+        cleaned = cleaned.slice(1);
+    }
+    cleaned = cleaned.replaceAll(/[\s\-().]/g, "");
 
+    if (cleaned.length === 11 && cleaned.startsWith("1")) {
+        cleaned = cleaned.slice(1);
+    }
+    return cleaned.slice(0, 3) + "-" + cleaned.slice(3, 6) + "-" + cleaned.slice(6)
+}
 /**
  * Normalizes and formats an address line containing unit, apartment, or suite information
  * - Trims leading and trailing whitespace
@@ -745,19 +819,25 @@ function getPostalCode(postalCode){
 
 
 /**
- * Returns a formated home address line
- * Example: "4200 University Ave, Unit 12|Mississauga, ON L5L 1C6"
+ * Returns a formatted home address line
+ * Example with unit: "4200 University Ave, Unit 12|Mississauga, ON L5L 1C6"
+ * Example without unit: "4200 University Ave|Mississauga, ON L5L 1C6"
  * Precondition: all fields related to the address must be valid and filled in
  * @returns {string}
  */
-function getHomeAddress(){
-    // "4200 University Ave, Unit 12|Mississauga, ON L5L 1C6"
-    let streetAddress = capitalizeStreet(streetAddressField.value)
-    let addressLineTwo = capitalizeUnit(addressLine2Field.value.trim())
-    let city = toTitleCase(cityField.value.trim())
-    let province = provinceField.value
-    let postalCode = getPostalCode(postalCodeField.value)
-    return streetAddress + ", " + addressLineTwo + "|" + city + ", " + province + " " + postalCode
+function getHomeAddress() {
+    let streetAddress = capitalizeStreet(streetAddressField.value);
+    let addressLineTwo = capitalizeUnit(addressLine2Field.value.trim());
+    let city = toTitleCase(cityField.value.trim());
+    let province = provinceField.value;
+    let postalCode = getPostalCode(postalCodeField.value);
+
+    let fullStreet = streetAddress;
+    if (addressLineTwo !== "") {
+        fullStreet = streetAddress + ", " + addressLineTwo;
+    }
+
+    return fullStreet + "|" + city + ", " + province + " " + postalCode;
 }
 
 /**
@@ -772,6 +852,7 @@ function getUserRegistrationData() {
     return {
         "user_name": emailField.value.trim().toLowerCase(),
         "password": passwordField.value,
+        "phone_number": getPhoneNumber(),
         "full_name": getFullName(),
         "home_address": getHomeAddress(),
         "hst_number": getHSTNumber(),
@@ -850,6 +931,13 @@ function registerUser(){
         readyToRegister = false
         emailField.focus();
         markFieldError(emailField, "invalidEmail")
+    }
+
+
+    if(!isPhoneNumberValid(phoneNumberField.value)){
+        readyToRegister = false
+        phoneNumberField.focus();
+        markFieldError(phoneNumberField, "invalidPhoneNumber")
     }
 
     if(!validLastName){

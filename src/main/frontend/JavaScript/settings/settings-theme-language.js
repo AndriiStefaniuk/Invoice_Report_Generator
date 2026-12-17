@@ -14,11 +14,34 @@ const translations = {
         billingSectionHeader: "Billing & Tax",
         btnEdit: "EDIT",
         legendFullName: "Full Name",
+        legendPhoneNumber: "Phone Number",
         legendHomeAddress: "Home/Business Address",
+        legendStreetAddress: "Street Address",
+        streetAddressPlaceholder: "e.g. 123 Mississauga Rd",
+        legendAddressLine2: "Apt, Suite, Unit (Optional)",
+        addressLine2Placeholder: "e.g. Unit 12",
+        legendCity: "City",
+        cityPlaceholder: "e.g. Mississauga",
+        legendProvince: "Province",
+        provincePlaceholder: "Select province",
+        provinceAB: "Alberta",
+        provinceBC: "British Columbia",
+        provinceMB: "Manitoba",
+        provinceNB: "New Brunswick",
+        provinceNL: "Newfoundland and Labrador",
+        provinceNS: "Nova Scotia",
+        provinceNT: "Northwest Territories",
+        provinceNU: "Nunavut",
+        provinceON: "Ontario",
+        provincePE: "Prince Edward Island",
+        provinceQC: "Quebec",
+        provinceSK: "Saskatchewan",
+        provinceYT: "Yukon",
+        legendPostalCode: "Postal Code",
+        postalCodePlaceholder: "e.g. L5A 1V9",
         legendHstNumber: "HST Number",
         legendHourlyRate: "Default Hourly Rate ($)",
         btnSave: "SAVE CHANGES",
-        btnLogout: "LOG OUT",
         themeButtonLabel: "Toggle dark mode",
         languageGroup: "Language"
     },
@@ -30,11 +53,34 @@ const translations = {
         billingSectionHeader: "Facturation et taxes",
         btnEdit: "MODIFIER",
         legendFullName: "Nom complet",
+        legendPhoneNumber: "Numéro de téléphone",
         legendHomeAddress: "Adresse du domicile / entreprise",
+        legendStreetAddress: "Adresse municipale",
+        streetAddressPlaceholder: "ex. 123 rue Mississauga",
+        legendAddressLine2: "App., suite, unité (facultatif)",
+        addressLine2Placeholder: "ex. Unité 12",
+        legendCity: "Ville",
+        cityPlaceholder: "ex. Mississauga",
+        legendProvince: "Province",
+        provincePlaceholder: "Sélectionner une province",
+        provinceAB: "Alberta",
+        provinceBC: "Colombie-Britannique",
+        provinceMB: "Manitoba",
+        provinceNB: "Nouveau-Brunswick",
+        provinceNL: "Terre-Neuve-et-Labrador",
+        provinceNS: "Nouvelle-Écosse",
+        provinceNT: "Territoires du Nord-Ouest",
+        provinceNU: "Nunavut",
+        provinceON: "Ontario",
+        provincePE: "Île-du-Prince-Édouard",
+        provinceQC: "Québec",
+        provinceSK: "Saskatchewan",
+        provinceYT: "Yukon",
+        legendPostalCode: "Code postal",
+        postalCodePlaceholder: "ex. L5A 1V9",
         legendHstNumber: "Numéro de TVH",
         legendHourlyRate: "Taux horaire par défaut ($)",
         btnSave: "ENREGISTRER LES MODIFICATIONS",
-        btnLogout: "SE DÉCONNECTER",
         themeButtonLabel: "Basculer le mode sombre",
         languageGroup: "Langue"
     },
@@ -46,63 +92,41 @@ const translations = {
         billingSectionHeader: "Оплата та податки",
         btnEdit: "РЕДАГУВАТИ",
         legendFullName: "Повне ім’я",
+        legendPhoneNumber: "Номер телефону",
         legendHomeAddress: "Домашня / юридична адреса",
+        legendStreetAddress: "Вулиця та будинок",
+        streetAddressPlaceholder: "напр. 123 Mississauga Rd",
+        legendAddressLine2: "Квартира, офіс, блок (необов'язково)",
+        addressLine2Placeholder: "напр. Unit 12",
+        legendCity: "Місто",
+        cityPlaceholder: "напр. Mississauga",
+        legendProvince: "Провінція",
+        provincePlaceholder: "Оберіть провінцію",
+        provinceAB: "Альберта",
+        provinceBC: "Британська Колумбія",
+        provinceMB: "Манітоба",
+        provinceNB: "Нью-Брансвік",
+        provinceNL: "Ньюфаундленд і Лабрадор",
+        provinceNS: "Нова Шотландія",
+        provinceNT: "Північно-Західні території",
+        provinceNU: "Нунавут",
+        provinceON: "Онтаріо",
+        provincePE: "Острів Принца Едварда",
+        provinceQC: "Квебек",
+        provinceSK: "Саскачеван",
+        provinceYT: "Юкон",
+        legendPostalCode: "Поштовий індекс",
+        postalCodePlaceholder: "напр. L5A 1V9",
         legendHstNumber: "Номер HST",
         legendHourlyRate: "Погодинна ставка за замовчуванням ($)",
         btnSave: "ЗБЕРЕГТИ ЗМІНИ",
-        btnLogout: "ВИЙТИ З ОБЛІКОВОГО ЗАПИСУ",
         themeButtonLabel: "Перемкнути темний режим",
         languageGroup: "Мова"
     }
 };
 
-/**
- * Enables editing for inputs belonging to the requested section
- * @param {string} sectionName - Identifier of section to unlock ('profile' or 'billing').
- */
-function toggleEdit(sectionName) {
-    let targetFieldIds = [];
-    if (sectionName === 'profile') {
-        targetFieldIds = ['fullName', 'homeAddress'];
-    } else if (sectionName === 'billing') {
-        targetFieldIds = ['hstNumber', 'hourlyRate'];
-    }
-
-    targetFieldIds.forEach(fieldId => {
-        const inputElement = document.getElementById(fieldId);
-        const fieldsetElement = document.getElementById('fs-' + fieldId);
-
-        if (inputElement && fieldsetElement && inputElement.hasAttribute('readonly')) {
-            inputElement.removeAttribute('readonly');
-            fieldsetElement.classList.add('editing');
-            document.getElementById('saveButton').style.display = 'block';
-        }
-    });
-}
-
-/**
- * Locks all fields back to read-only state and hides the save button
- */
-function saveChanges() {
-    const allFieldIds = ['fullName', 'homeAddress', 'hstNumber', 'hourlyRate'];
-    allFieldIds.forEach(fieldId => {
-        const inputElement = document.getElementById(fieldId);
-        const fieldsetElement = document.getElementById('fs-' + fieldId);
-
-        if (inputElement && fieldsetElement) {
-            inputElement.setAttribute('readonly', 'true');
-            fieldsetElement.classList.remove('editing');
-        }
-    });
-    document.getElementById('saveButton').style.display = 'none';
-}
-
 document.addEventListener('DOMContentLoaded', () => {
     initThemeToggle();
     initLanguageSwitcher(translations);
     applyPageTranslations(getStartLanguage(translations), translations);
-
-    document.getElementById('btnEditProfile')?.addEventListener('click', () => toggleEdit('profile'));
-    document.getElementById('btnEditBilling')?.addEventListener('click', () => toggleEdit('billing'));
-    document.getElementById('saveButton')?.addEventListener('click', saveChanges);
 });

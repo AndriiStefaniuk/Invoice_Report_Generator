@@ -21,6 +21,9 @@
       --border-color: #5A6D80;
       --input-bg-active: rgba(255, 255, 255, 0.7);
       --text-muted: #4A5B6D;
+      --placeholder: #666;
+      --option-text: #333;
+      --option-bg: #ffffff;
       --btn-bg: #0B2A4A;
       --btn-text: #ffffff;
       --btn-hover: #081f38;
@@ -28,8 +31,6 @@
       --btn-save-text: #ffffff;
       --btn-save-border: #0B2A4A;
       --btn-save-hover-bg: #081f38;
-      --warning-red: #B3261E;
-      --warning-red-hover: rgba(179, 38, 30, 0.1);
     }
 
     :root[data-theme="dark"] {
@@ -40,6 +41,9 @@
       --border-color: #7F93A8;
       --input-bg-active: rgba(255, 255, 255, 0.12);
       --text-muted: #B5C2CF;
+      --placeholder: #A9B6C3;
+      --option-text: #F1ECE2;
+      --option-bg: #1B2733;
       --btn-bg: #E8DECF;
       --btn-text: #0B2A4A;
       --btn-hover: #d8cdbd;
@@ -47,8 +51,6 @@
       --btn-save-text: #E8DECF;
       --btn-save-border: #7F93A8;
       --btn-save-hover-bg: rgba(232, 222, 207, 0.2);
-      --warning-red: #FF6B6B;
-      --warning-red-hover: rgba(255, 107, 107, 0.12);
     }
 
     * {
@@ -232,7 +234,8 @@
     }
 
     .custom-fieldset input,
-    .custom-fieldset textarea {
+    .custom-fieldset textarea,
+    .custom-fieldset select {
       width: 100%;
       border: none;
       background: transparent;
@@ -243,6 +246,37 @@
       font-family: inherit;
       box-sizing: border-box;
       resize: none;
+    }
+
+    .custom-fieldset input::placeholder {
+      color: var(--placeholder);
+      opacity: 1;
+    }
+
+    .custom-fieldset select {
+      cursor: pointer;
+      appearance: none;
+      -webkit-appearance: none;
+      -moz-appearance: none;
+      background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="%235A6D80" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>');
+      background-repeat: no-repeat;
+      background-position: right 2px center;
+      background-size: 16px;
+      padding-right: 24px;
+    }
+
+    :root[data-theme="dark"] .custom-fieldset select {
+      background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="%23A9B6C3" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>');
+    }
+
+    .custom-fieldset select:invalid,
+    .custom-fieldset select option[value=""] {
+      color: var(--placeholder);
+    }
+
+    .custom-fieldset select option {
+      color: var(--option-text);
+      background-color: var(--option-bg);
     }
 
     .custom-fieldset input:read-only,
@@ -258,9 +292,32 @@
     }
 
     .custom-fieldset.editing input,
-    .custom-fieldset.editing textarea {
+    .custom-fieldset.editing textarea,
+    .custom-fieldset.editing select {
       opacity: 1;
       pointer-events: auto;
+    }
+
+    /* Collapsible Address Edit Fields */
+    .address-edit-section {
+      display: none;
+      margin-top: 14px;
+      padding-top: 14px;
+      border-top: 1px dashed var(--border-color);
+    }
+
+    .address-edit-section.open {
+      display: block;
+    }
+
+    .address-edit-row {
+      display: flex;
+      gap: 12px;
+    }
+
+    .address-edit-row .custom-fieldset {
+      flex: 1;
+      margin-bottom: 14px;
     }
 
     /* Save Changes Button */
@@ -292,32 +349,16 @@
       transform: translateY(2px);
     }
 
-    .btn-logout {
-      width: 100%;
-      padding: 15px;
-      background-color: transparent;
-      color: var(--warning-red);
-      font-size: 14px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
-      border: 2px solid var(--warning-red);
-      border-radius: 28px;
-      cursor: pointer;
-      margin-top: 16px;
-      transition: background-color 0.2s ease;
-    }
-
-    .btn-logout:hover {
-      background-color: var(--warning-red-hover);
-    }
-
     @media (max-width: 480px) {
       .top-nav {
         padding: 14px 16px;
       }
       .content {
         padding: 16px;
+      }
+      .address-edit-row {
+        flex-direction: column;
+        gap: 0;
       }
     }
   </style>
@@ -387,10 +428,61 @@
         <input type="text" id="fullName" value="Andrii Stefaniuk" readonly>
       </fieldset>
 
+      <fieldset class="custom-fieldset" id="fs-phoneNumber">
+        <legend data-translate="legendPhoneNumber">Phone Number</legend>
+        <input type="tel" id="phoneNumber" value="416-555-0199" readonly>
+      </fieldset>
+
+      <!-- Always read-only displayed address -->
       <fieldset class="custom-fieldset" id="fs-homeAddress">
         <legend data-translate="legendHomeAddress">Home/Business Address</legend>
         <textarea id="homeAddress" rows="2" readonly>123 Mississauga Rd&#10;Mississauga, ON L5A 1V9</textarea>
       </fieldset>
+
+      <!-- Hidden by default; JS adds .open when user clicks Edit on Profile -->
+      <div class="address-edit-section" id="addressEditSection">
+        <fieldset class="custom-fieldset editing" id="fs-streetAddress">
+          <legend data-translate="legendStreetAddress">Street Address</legend>
+          <input type="text" id="streetAddress" placeholder="e.g. 123 Mississauga Rd" data-translate-placeholder="streetAddressPlaceholder" autocomplete="address-line1">
+        </fieldset>
+
+        <fieldset class="custom-fieldset editing" id="fs-addressLine2">
+          <legend data-translate="legendAddressLine2">Apt, Suite, Unit (Optional)</legend>
+          <input type="text" id="addressLine2" placeholder="e.g. Unit 12" data-translate-placeholder="addressLine2Placeholder" autocomplete="address-line2">
+        </fieldset>
+
+        <div class="address-edit-row">
+          <fieldset class="custom-fieldset editing" id="fs-city">
+            <legend data-translate="legendCity">City</legend>
+            <input type="text" id="city" placeholder="e.g. Mississauga" data-translate-placeholder="cityPlaceholder" autocomplete="address-level2">
+          </fieldset>
+
+          <fieldset class="custom-fieldset editing" id="fs-province">
+            <legend data-translate="legendProvince">Province</legend>
+            <select id="province" required autocomplete="address-level1">
+              <option value="" disabled selected hidden data-translate="provincePlaceholder">Select province</option>
+              <option value="AB" data-translate="provinceAB">Alberta</option>
+              <option value="BC" data-translate="provinceBC">British Columbia</option>
+              <option value="MB" data-translate="provinceMB">Manitoba</option>
+              <option value="NB" data-translate="provinceNB">New Brunswick</option>
+              <option value="NL" data-translate="provinceNL">Newfoundland and Labrador</option>
+              <option value="NS" data-translate="provinceNS">Nova Scotia</option>
+              <option value="NT" data-translate="provinceNT">Northwest Territories</option>
+              <option value="NU" data-translate="provinceNU">Nunavut</option>
+              <option value="ON" data-translate="provinceON">Ontario</option>
+              <option value="PE" data-translate="provincePE">Prince Edward Island</option>
+              <option value="QC" data-translate="provinceQC">Quebec</option>
+              <option value="SK" data-translate="provinceSK">Saskatchewan</option>
+              <option value="YT" data-translate="provinceYT">Yukon</option>
+            </select>
+          </fieldset>
+        </div>
+
+        <fieldset class="custom-fieldset editing" id="fs-postalCode">
+          <legend data-translate="legendPostalCode">Postal Code</legend>
+          <input type="text" id="postalCode" placeholder="e.g. L5A 1V9" data-translate-placeholder="postalCodePlaceholder" autocomplete="postal-code">
+        </fieldset>
+      </div>
     </div>
 
     <div class="section-card">
@@ -406,16 +498,16 @@
 
       <fieldset class="custom-fieldset" id="fs-hourlyRate">
         <legend data-translate="legendHourlyRate">Default Hourly Rate ($)</legend>
-        <input type="number" id="hourlyRate" step="0.10" value="100.00" readonly>
+        <input type="text" inputmode="decimal" id="hourlyRate" value="100.00" readonly>
       </fieldset>
     </div>
 
     <button type="button" class="btn-save" id="saveButton" data-translate="btnSave">SAVE CHANGES</button>
-    <button type="button" class="btn-logout" data-translate="btnLogout">LOG OUT</button>
 
   </main>
 </div>
 
 <script type="module" src="../JavaScript/settings/settings-theme-language.js"></script>
+<script type="module" src="../JavaScript/settings/settings.js"></script>
 </body>
 </html>

@@ -284,7 +284,6 @@ public class RequestHandler {
         objectMapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
         objectMapper.enable(SerializationFeature.INDENT_OUTPUT);
     }
-
     /**
      * checks if string is not null and not blank
      * @param string String object to validate

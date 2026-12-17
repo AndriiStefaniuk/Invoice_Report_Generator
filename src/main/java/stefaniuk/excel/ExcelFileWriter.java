@@ -115,7 +115,6 @@ public class ExcelFileWriter {
 
         // write the hst number
         writeToCell(4, 10, dataProvider.getHstNumber());
-
     }
 
 
@@ -129,6 +128,9 @@ public class ExcelFileWriter {
         // write the home address
         writeToCell(7, 9, dataProvider.getStreetAddress());
         writeToCell(8, 9, dataProvider.getCityProvincePostalCode());
+        // write the phone number
+        // TODO: remove hardcoded part
+        writeToCell(9, 9, "Phone Number:  437-660-8915");
     }
 
     /**
@@ -220,8 +222,8 @@ public class ExcelFileWriter {
 
         // total of two weeks
         dollarsAndCents = dataProvider.getTotalEarned();
-        writeToCell(21 + insertedRowsCount, dollarColumnIndex, String.valueOf(dollarsAndCents[0]));
-        writeToCell(21 + insertedRowsCount, centColumnIndex, String.valueOf(dollarsAndCents[1]));
+        writeToCell(20 + insertedRowsCount, dollarColumnIndex, String.valueOf(dollarsAndCents[0]));
+        writeToCell(20 + insertedRowsCount, centColumnIndex, String.valueOf(dollarsAndCents[1]));
 
         // the HST amount
         dollarsAndCents = dataProvider.getHstAmount();

@@ -173,7 +173,6 @@ public class ReportEntryTableManager {
         }
     }
 
-
     /**
      * retrieves all reports stored in database for specific user
      * @param userId int object representing the id of user to look the reports for
@@ -250,8 +249,8 @@ public class ReportEntryTableManager {
      * takes raw date as beginning of report invoice period given by user,
      * converts it to proper beginning of period which is definitely a Monday
      *  NOTE:
-     *    - SUNDAY is treated as beginning of week
-     *    - MONDAY is the proper start of report period
+     *    - <p>SUNDAY is treated as beginning of week
+     *    - <p>MONDAY is the proper start of report period
      * @param rawDate LocalDate object representing selected by user start date of report period
      * @return LocalDate object that is guaranteed to be Monday (proper start of report invoice period)
      */

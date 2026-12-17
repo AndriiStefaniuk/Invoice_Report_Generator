@@ -69,17 +69,11 @@ export function initThemeToggle() {
  * @param {Object} translations - Dictionary containing localized string tables grouped by language codes
  */
 export function applyPageTranslations(language, translations) {
-    if (!translations || typeof translations !== "object") {
-        console.error("applyPageTranslations error: 'translations' object is missing or undefined.", translations);
-        return;
-    }
+    if (!translations || typeof translations !== "object") return;
 
     const dictionary = translations[language] || translations["en"] || Object.values(translations)[0];
 
-    if (!dictionary) {
-        console.error(`applyPageTranslations error: No dictionary found for language '${language}'. Available keys:`, Object.keys(translations));
-        return;
-    }
+    if (!dictionary) return;
 
     document.documentElement.lang = language || "en";
 

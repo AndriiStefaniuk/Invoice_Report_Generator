@@ -97,20 +97,21 @@ public class Main {
 
         UserSettings userSettings = new UserSettings(
                 1,
-                "Sarah Jenkins",
-                "4200 University Ave, Unit 12|Mississauga, ON L5L 1C6",
-                "987654321RT0002",
-                82.00
+                "Yaroslav Stefaniuk",
+                "1102 - 1750 Bloor Street|Mississauga, ON L4X 1S9",
+                "796472157RT0001",
+                28.00
         );
 
         IncomingReportDataDto reportData = new IncomingReportDataDto();
         reportData.setSiteAddresses(List.of(
-                "100 King Street West, Toronto, ON",
-                "333 Bay Street, Toronto, ON"
+                "1 Massey Sq. East York"
         ));
-        reportData.setPeriodStartDate(LocalDate.of(2026, 8, 31));
-        reportData.setFirstWeekHours(40.0);
-        reportData.setSecondWeekHours(37.5);
+
+
+        reportData.setPeriodStartDate(LocalDate.of(2026, 9, 7));
+        reportData.setFirstWeekHours(45.0);
+        reportData.setSecondWeekHours(50.95);
 
         ReportDataProvider rpd = new ReportDataProvider(userSettings, reportData);
 

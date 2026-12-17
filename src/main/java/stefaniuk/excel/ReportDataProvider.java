@@ -131,45 +131,45 @@ public class ReportDataProvider {
     }
 
     /**
-     * formats the hours to be shown as 00:00, not as fractions
-     * @param decimalHours double object representing hours as decimal
-     *                     Example: 30 min = 0.5
-     * @return String object representing formated hours as 00:00
+     * Formats decimal hours cleanly without trailing zeroes (e.g., 37.50 -> "37.5", 40.0 -> "40").
+     *
+     * @param decimalHours double representing hours as a decimal
+     * @return String representation of fractional hours
      */
-    private String formatHoursToTime(double decimalHours) {
+    private String formatDecimalHours(double decimalHours) {
         if (Double.isNaN(decimalHours) || decimalHours <= 0.0) {
-            return "00:00";
+            return "0";
         }
-        long totalMinutes = Math.round(decimalHours * 60.0);
-
-        long hours = totalMinutes / 60;
-        long minutes = totalMinutes % 60;
-
-        return String.format("%02d:%02d", hours, minutes);
+        return BigDecimal.valueOf(decimalHours)
+                .setScale(2, RoundingMode.HALF_UP)
+                .stripTrailingZeros()
+                .toPlainString();
     }
 
 
     /**
-     * @return String object containing the number of hours
+     * @return String object containing the number of hours as a fraction
      */
-    public String getFirstWeekHours(){
-        return formatHoursToTime(reportData.getFirstWeekHours());
+    public String getFirstWeekHours() {
+        return formatDecimalHours(reportData.getFirstWeekHours());
     }
 
     /**
-     * @return String object containing the number of hours
+     * @return String object containing the number of hours as a fraction
      */
-    public String getSecondWeekHours(){
-        return formatHoursToTime(reportData.getSecondWeekHours());
+    public String getSecondWeekHours() {
+        return formatDecimalHours(reportData.getSecondWeekHours());
     }
 
-
     /**
-     * @return String object containing the total number of hours
+     * @return String object containing the total number of hours as a fraction
      */
-    public String getTotalHours(){
-        double totalHours = reportData.getFirstWeekHours() + reportData.getSecondWeekHours();
-        return formatHoursToTime(totalHours);
+    public String getTotalHours() {
+        double w1 = Double.isNaN(reportData.getFirstWeekHours()) ? 0.0 : reportData.getFirstWeekHours();
+        double w2 = Double.isNaN(reportData.getSecondWeekHours()) ? 0.0 : reportData.getSecondWeekHours();
+
+        BigDecimal total = getHoursAsBigDecimal(w1).add(getHoursAsBigDecimal(w2));
+        return formatDecimalHours(total.doubleValue());
     }
 
     public String getHourlyRate() {

@@ -14,6 +14,7 @@ const translations = {
         firstName: "First Name",
         lastName: "Last Name",
         email: "Email",
+        phoneNumber: "Phone Number",
         password: "Password",
         ruleLength: "At least 8 characters",
         ruleDigit: "At least 1 number",
@@ -52,6 +53,7 @@ const translations = {
         firstName: "Prénom",
         lastName: "Nom de famille",
         email: "Courriel",
+        phoneNumber: "Numéro de téléphone",
         password: "Mot de passe",
         ruleLength: "Au moins 8 caractères",
         ruleDigit: "Au moins 1 chiffre",
@@ -90,6 +92,7 @@ const translations = {
         firstName: "Ім’я",
         lastName: "Прізвище",
         email: "Електронна пошта",
+        phoneNumber: "Номер телефону",
         password: "Пароль",
         ruleLength: "Щонайменше 8 символів",
         ruleDigit: "Щонайменше 1 цифра",
@@ -126,11 +129,11 @@ const translations = {
 
 
 /**
- * Checks the DOM for currently displayed validation error labels and updates their text
- * content to match the selected language
- * Looks up error templates using data-error-key and substitutes any {fieldLabel} placeholder
- * by resolving the field name key against errorMessages or translations dictionaries.
- * @param {string} language - Target two-letter language code (e.g., "en", "fr", "uk")
+ - Checks the DOM for currently displayed validation error labels and updates their text
+ - content to match the selected language
+ - Looks up error templates using data-error-key and substitutes any {fieldLabel} placeholder
+ - by resolving the field name key against errorMessages or translations dictionaries.
+ - @param {string} language - Target two-letter language code (e.g., "en", "fr", "uk")
  */
 function updateActiveErrors(language) {
     const activeErrorLabels = document.querySelectorAll(".field-error-message");

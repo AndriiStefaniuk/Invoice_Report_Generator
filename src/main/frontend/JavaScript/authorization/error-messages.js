@@ -1,14 +1,14 @@
 /**
- * Error messages shown under the sign-up form fields, one object per language.
- * The key describes the error, the value is the text shown to the user.
+ - Error messages shown under the sign-up form fields, one object per language.
+ - The key describes the error, the value is the text shown to the user.
  *
- * Messages containing {fieldLabel} are for the first and last name fields.
- * Replace {fieldLabel} with firstNameLabel or lastNameLabel of the same language
- * before showing the message.
- * Example: errorMessages["fr"]["nameTooShort"].replace("{fieldLabel}", errorMessages["fr"]["firstNameLabel"])
+ - Messages containing {fieldLabel} are for the first and last name fields.
+ - Replace {fieldLabel} with firstNameLabel or lastNameLabel of the same language
+ - before showing the message.
+ - Example: errorMessages["fr"]["nameTooShort"].replace("{fieldLabel}", errorMessages["fr"]["firstNameLabel"])
  *
- * Hourly rate messages say "period" on purpose: isHourlyRateValid accepts only "22.50",
- * not "22,50", and French and Ukrainian users usually type a comma.
+ - Hourly rate messages say "period" on purpose: isHourlyRateValid accepts only "22.50",
+ - not "22,50", and French and Ukrainian users usually type a comma.
  */
 export const errorMessages = {
     en: {
@@ -27,6 +27,7 @@ export const errorMessages = {
 
         // other fields
         invalidEmail: "Invalid Email",
+        invalidPhoneNumber: "Invalid phone number",
         invalidStreetAddress: "Invalid street address",
         invalidAddressLine2: "Invalid unit or suite",
         invalidCity: "Invalid city name",
@@ -46,6 +47,7 @@ export const errorMessages = {
         nameInvalidChars: "Le champ « {fieldLabel} » ne peut contenir que des lettres, des traits d’union et des apostrophes",
 
         invalidEmail: "Courriel invalide",
+        invalidPhoneNumber: "Numéro de téléphone invalide",
         invalidStreetAddress: "Adresse de rue invalide",
         invalidAddressLine2: "Appartement, bureau ou unité invalide",
         invalidCity: "Nom de ville invalide",
@@ -65,6 +67,7 @@ export const errorMessages = {
         nameInvalidChars: "Поле «{fieldLabel}» може містити лише літери, дефіси та апострофи",
 
         invalidEmail: "Некоректна електронна пошта",
+        invalidPhoneNumber: "Некоректний номер телефону",
         invalidStreetAddress: "Некоректна адреса вулиці",
         invalidAddressLine2: "Некоректний номер квартири, офісу або блоку",
         invalidCity: "Некоректна назва міста",
