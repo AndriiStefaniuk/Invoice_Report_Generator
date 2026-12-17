@@ -38,6 +38,8 @@ public class Main {
 
 
     public static void main(String[] args) {
+        VerificationCodeGenerator v = new VerificationCodeGenerator();
+        System.out.println(v.generateConfirmationCode());
 //        Main main = new Main();
 //        main.initializeDatabases();
 //        main.initializeService();
