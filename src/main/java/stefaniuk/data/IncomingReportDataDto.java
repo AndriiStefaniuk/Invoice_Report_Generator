@@ -12,8 +12,8 @@ import java.util.List;
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class IncomingReportDataDto {
 
-    @JsonProperty("site_address_array")
-    private List<String> siteAddresses;
+    @JsonProperty("sites")
+    private List<SiteWorkDto> sites;
 
     @JsonProperty("period_start_date")
     private LocalDate periodStartDate;
@@ -27,8 +27,8 @@ public class IncomingReportDataDto {
     /**
      * only for testing purposes, DON'T USE in actual coding
      */
-    public IncomingReportDataDto(List<String> siteAddresses, LocalDate periodStartDate, double firstWeekHours, double secondWeekHours) {
-        this.siteAddresses = siteAddresses;
+    public IncomingReportDataDto(List<SiteWorkDto> sites, LocalDate periodStartDate, double firstWeekHours, double secondWeekHours) {
+        this.sites = sites;
         this.periodStartDate = periodStartDate;
         this.firstWeekHours = firstWeekHours;
         this.secondWeekHours = secondWeekHours;
@@ -36,20 +36,16 @@ public class IncomingReportDataDto {
 
     public IncomingReportDataDto() {}
 
-    public List<String> getSiteAddresses() {
-        return siteAddresses;
-    }
+    public List<SiteWorkDto> getSites() { return sites; }
 
-    public void setSiteAddresses(List<String> siteAddresses) {
-        this.siteAddresses = siteAddresses;
-    }
-
+    public void setSites(List<SiteWorkDto> sites) { this.sites = sites; }
     /**
      * returns raw date indicating beginning of report period of two weeks, set by user.
      * is not guaranteed to be the Monday, can be any day of week.
      * (each report starts from Monday and ends on Saturday)
      * @return LocalDate object entered by user, NOT START OF REPORT PERIOD
      */
+
     public LocalDate getPeriodStartDate() {
         return periodStartDate;
     }

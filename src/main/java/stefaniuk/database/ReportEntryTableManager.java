@@ -1,7 +1,11 @@
 package stefaniuk.database;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import stefaniuk.data.IncomingReportDataDto;
 import stefaniuk.data.OutgoingReportDataDto;
+import stefaniuk.data.SiteWorkDto;
 import stefaniuk.exceptions.ReportOverlapException;
 
 import java.math.BigDecimal;
@@ -10,7 +14,6 @@ import java.sql.*;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -19,7 +22,7 @@ import java.util.List;
 public class ReportEntryTableManager {
 
     private Connection connection;
-
+    private static final ObjectMapper objectMapper = new ObjectMapper();
 
     public ReportEntryTableManager(Connection connection) {
         this.connection = connection;
@@ -49,8 +52,8 @@ public class ReportEntryTableManager {
             throw new ReportOverlapException("ReportEntryTableManager -> saveReportData(): " +
                     "Invalid report period (part of period is covered by other report(s)) ");
         }
-        String sql = "INSERT INTO report_entries (user_id, period_start_date, site_addresses, first_week_hours, second_week_hours, amount) " +
-                "VALUES (?, ?, ?, ?, ?, ?)";
+        String sql = "INSERT INTO report_entries (user_id, period_start_date, sites, first_week_hours, second_week_hours, amount) " +
+                "VALUES (?, ?, ?::jsonb, ?, ?, ?)";
 
         try(PreparedStatement preparedStatement = connection.prepareStatement(sql)){
             // fills in ? placeholders in sql String with values
@@ -59,11 +62,10 @@ public class ReportEntryTableManager {
             // converts raw user-selected day (like Friday) to be the Monday of the same week (proper start of report period)
             preparedStatement.setDate(2, Date.valueOf(reportPeriodStart));
 
-            // convert List to array of Strings
-            String[] addressArray = reportData.getSiteAddresses().toArray(new String[0]);
-            //  Wrap the Java array into a SQL TEXT Array
-            Array sqlArray = connection.createArrayOf("text", addressArray);
-            preparedStatement.setArray(3, sqlArray);
+            // Serialize List<SiteWorkDto> to a JSON string for the jsonb column
+            String sitesJson = (reportData.getSites() == null) ? "[]" : objectMapper.writeValueAsString(reportData.getSites());
+
+            preparedStatement.setString(3, sitesJson);
 
             preparedStatement.setDouble(4, reportData.getFirstWeekHours());
             preparedStatement.setDouble(5, reportData.getSecondWeekHours());
@@ -71,7 +73,7 @@ public class ReportEntryTableManager {
 
             preparedStatement.executeUpdate();
 
-        } catch (SQLException e) {
+        } catch (SQLException | JsonProcessingException e) {
             throw new RuntimeException(e);
         }
     }
@@ -105,7 +107,7 @@ public class ReportEntryTableManager {
         }
 
         String sql = "UPDATE report_entries SET " +
-                "site_addresses = ?, " +
+                "sites = ?::jsonb, " +
                 "first_week_hours = ?, " +
                 "second_week_hours = ?, " +
                 "amount = ? " +
@@ -113,9 +115,8 @@ public class ReportEntryTableManager {
 
         try(PreparedStatement preparedStatement = connection.prepareStatement(sql)){
 
-            String[] siteAddresses = updatedReportData.getSiteAddresses().toArray(new String[0]);
-            Array siteAddressesArray = connection.createArrayOf("text", siteAddresses);
-            preparedStatement.setArray(1, siteAddressesArray);
+            String sites = (updatedReportData.getSites() == null) ? "[]" : objectMapper.writeValueAsString(updatedReportData.getSites());
+            preparedStatement.setString(1, sites);
 
             preparedStatement.setDouble(2, updatedReportData.getFirstWeekHours());
             preparedStatement.setDouble(3, updatedReportData.getSecondWeekHours());
@@ -130,7 +131,7 @@ public class ReportEntryTableManager {
             if(rowsUpdated == 1){
                 System.out.println("ReportEntryTableManager -> updateReport(): Successfully updated the report data");
             }
-        } catch (SQLException e) {
+        } catch (SQLException | JsonProcessingException e) {
             throw new RuntimeException(e);
         }
     }
@@ -178,12 +179,13 @@ public class ReportEntryTableManager {
      * @param userId int object representing the id of user to look the reports for
      * @return List containing OutgoingReportDataDto objects representing report data stored in the database
      * @throws RuntimeException when SQL fails
+     * @throws IllegalArgumentException if userId is invalid (less than or equal to 0)
      */
     public List<OutgoingReportDataDto> getAllReportList(int userId){
         checkConnectionValidity("getAllReportList");
 
-        if(userId <= 0){
-            return null;
+        if (userId <= 0) {
+            throw new IllegalArgumentException("ReportEntryTableManager -> getAllReportList(): invalid userId = " + userId);
         }
 
         String sql = "SELECT * FROM report_entries WHERE user_id = ?";
@@ -194,48 +196,49 @@ public class ReportEntryTableManager {
 
             try(ResultSet resultSet = preparedStatement.executeQuery()){
                 while(resultSet.next()){
-                    String[] siteAddressesArray = (String[]) resultSet.getArray("site_addresses").getArray();
-                    List<String> siteAddressesList = Arrays.asList(siteAddressesArray);
+                    String sitesJson = resultSet.getString("sites");
+                    List<SiteWorkDto> sites = (sitesJson == null || sitesJson.isBlank())
+                            ? List.of() : objectMapper.readValue(sitesJson, new TypeReference<List<SiteWorkDto>>() {});
 
                     // period start date contains the first day of the two week period (Monday)
                     LocalDate firstWeekStartDate = resultSet.getDate("period_start_date").toLocalDate();
-                    LocalDate firstWeekEndDate = getSaturdayDate(firstWeekStartDate);
+                    LocalDate firstWeekEndDate = getSundayDate(firstWeekStartDate);
 
                     // Monday of the second week in report
                     LocalDate secondWeekStartDate = firstWeekStartDate.plusDays(7);
-                    LocalDate secondWeekEndDate = getSaturdayDate(secondWeekStartDate);
+                    LocalDate secondWeekEndDate = getSundayDate(secondWeekStartDate);
 
                     double firstWeekHour = resultSet.getDouble("first_week_hours");
                     double secondWeekHour = resultSet.getDouble("second_week_hours");
                     String totalAmount = resultSet.getString("amount");
 
 
-                    reportDataList.add(new OutgoingReportDataDto(siteAddressesList, firstWeekStartDate, firstWeekEndDate,
+                    reportDataList.add(new OutgoingReportDataDto(sites, firstWeekStartDate, firstWeekEndDate,
                             firstWeekHour, secondWeekStartDate, secondWeekEndDate, secondWeekHour, totalAmount));
                 }
             }
             return reportDataList;
-        } catch (SQLException e) {
+        } catch (SQLException | JsonProcessingException e) {
             throw new RuntimeException(e);
         }
     }
 
     /**
-     * calculates the date of the end of the working week (Saturday)
+     * calculates the date of the end of the working week (Sunday)
      * of the same week as provided mondayDate which has to be Monday
      * @param mondayDate LocalDate object representing the Monday of the week
-     * @return LocalDate object representing the Saturday of the same week as mondayDate (Monday)
+     * @return LocalDate object representing the Sunday of the same week as mondayDate (Monday)
      * @throws RuntimeException if the mondayDate provided is not Monday
      */
-    private LocalDate getSaturdayDate(LocalDate mondayDate) {
-        if(!isMonday(mondayDate)){
-            throw new RuntimeException("ReportEntryTableManager -> getSaturdayDate(): mondayDate should be Monday");
+    private LocalDate getSundayDate(LocalDate mondayDate) {
+        if (!isMonday(mondayDate)) {
+            throw new RuntimeException("ReportEntryTableManager -> getSundayDate(): mondayDate should be Monday");
         }
 
-        // Saturday, used as the end of report week
-        LocalDate weekEndDate = mondayDate.plusDays(5);
+        // Sunday, used as the end of report week
+        LocalDate weekEndDate = mondayDate.plusDays(6);
 
-        if(weekEndDate.getDayOfWeek() != DayOfWeek.SATURDAY){
+        if (weekEndDate.getDayOfWeek() != DayOfWeek.SUNDAY) {
             // at this point, after previous if statement, this condition should never evaluate to true
             // still keep it for some case
             return null;
@@ -293,8 +296,8 @@ public class ReportEntryTableManager {
         }
 
         // if period ends in the future
-        // plus 12 days because starts on Monday and ends on Saturday of next week
-        if(periodStartDate.plusDays(12).isAfter(LocalDate.now())){
+        // plus 13 days because period starts on Monday and ends on Sunday of next week
+        if (periodStartDate.plusDays(13).isAfter(LocalDate.now())) {
             return false;
         }
 
@@ -323,6 +326,8 @@ public class ReportEntryTableManager {
      * @throws RuntimeException if the periodStartDate provided is not Monday
      */
     private boolean isRangeCovered(int userId, LocalDate periodStartDate){
+        if(!isMonday(periodStartDate)) throw new RuntimeException("ReportEntryTableManager -> isRangeCovered(): periodStartDate is not Monday");
+
         String sql = "SELECT 1 FROM report_entries WHERE user_id = ? AND period_start_date = ?";
         try(PreparedStatement preparedStatement = connection.prepareStatement(sql)) {
 
@@ -386,4 +391,3 @@ public class ReportEntryTableManager {
         }
     }
 }
-
