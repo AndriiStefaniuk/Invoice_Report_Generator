@@ -1,7 +1,8 @@
 package stefaniuk.excel;
 
+import stefaniuk.data.SiteWorkDto;
+
 import org.apache.poi.ss.usermodel.Cell;
-import org.apache.poi.ss.usermodel.CellStyle;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.util.CellRangeAddress;
 import org.apache.poi.xssf.usermodel.XSSFSheet;
@@ -11,6 +12,7 @@ import java.io.*;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.ArrayList;
 import java.util.List;
 
 
@@ -129,62 +131,44 @@ public class ExcelFileWriter {
         writeToCell(7, 9, dataProvider.getStreetAddress());
         writeToCell(8, 9, dataProvider.getCityProvincePostalCode());
         // write the phone number
-        // TODO: remove hardcoded part
-        writeToCell(9, 9, "Phone Number:  437-660-8915");
+
+        String phone = dataProvider.getPhoneNumber();
+        writeToCell(9, 9, phone.isEmpty() ? "" : "Phone Number:  " + phone);
     }
 
     /**
      * fills in description column in report containing info about
      * site addresses, hours worked, and dates
      */
-    private void writeReportDescription(){
+    private void writeReportDescription() {
         byte columnIndex = 5;
+
+        writeToCell(15, columnIndex, dataProvider.getReportPeriod());
+
         writeSiteAddresses();
 
-        // write the first week date (start and end dates of first week
-        writeToCell(16 + insertedRowsCount, columnIndex, "\t" + dataProvider.getFirstWeekDate());
-
-        // write the second week
-        writeToCell(18 + insertedRowsCount, columnIndex, "\t" + dataProvider.getSecondWeekDate());
-
+        // total hours label
         fillInHours();
-
     }
 
 
     /**
-     * fills in cells that contain number of hours worked for each week separately and total
+     * fills in cells that contain number of hours worked for two weeks
      * along with cells that contain descriptions ( like "My hours" )
      */
-    private void fillInHours(){
-        byte textColumnIndex = 5; // column where you put text like "My hours"
-        byte numberColumnIndex = 8; // column where you put the number of hours
-        // hours for first week
-        writeToCell(17 + insertedRowsCount, textColumnIndex, "hours \t\t"); // label
-        writeToCell(17 + insertedRowsCount, numberColumnIndex, dataProvider.getFirstWeekHours()); // number
+    private void fillInHours() {
+        byte textColumnIndex = 5;
 
-        // hours for second week label
-        writeToCell(19 + insertedRowsCount, textColumnIndex, "hours \t\t"); // label
-        writeToCell(19 + insertedRowsCount, numberColumnIndex, dataProvider.getSecondWeekHours()); // number
-
-        // write the total hours label
-        writeToCell(20 + insertedRowsCount, textColumnIndex, "My hours \t\t"); // label
-        writeToCell(20 + insertedRowsCount, numberColumnIndex, dataProvider.getTotalHours()); // number
-
-
+        writeToCell(20 + insertedRowsCount, textColumnIndex, "Total hours (2 weeks)");
     }
 
 
     /**
      * fills in the price column containing the hourly rates
      */
-    private void fillInPriceColumn(){
+    private void fillInPriceColumn() {
         byte columnIndex = 9;
-        // write rate for first week
-        writeToCell(17 + insertedRowsCount,columnIndex, dataProvider.getHourlyRate());
-
-        // write rate for second week
-        writeToCell(19 + insertedRowsCount,columnIndex, dataProvider.getHourlyRate());
+        writeToCell(20 + insertedRowsCount, columnIndex, dataProvider.getHourlyRate());
     }
 
 
@@ -192,45 +176,31 @@ public class ExcelFileWriter {
      * fills in the unit column
      */
 
-    private void fillInUnitColumn(){
+    private void fillInUnitColumn() {
         byte columnIndex = 11;
-        // write rate for first week
-        writeToCell(17 + insertedRowsCount,columnIndex, dataProvider.getFirstWeekHours());
-
-        // write rate for second week
-        writeToCell(19 + insertedRowsCount,columnIndex, dataProvider.getSecondWeekHours());
+        writeToCell(20 + insertedRowsCount, columnIndex, dataProvider.getTotalHours());
     }
 
 
     /**
-     * fills in the amount column containing the price earned per week and total amount
+     * fills in the amount column containing the price earned in two weeks, HST and total amount with HST
      */
-    private void fillInAmountColumn(){
+    private void fillInAmountColumn() {
         byte dollarColumnIndex = 12;
         byte centColumnIndex = 13;
-        String[] dollarsAndCents; // first element is dollars, second is cents
+        String[] dollarsAndCents;
 
-        // first week
-        dollarsAndCents = dataProvider.getFirstWeekEarned();
-        writeToCell(17 + insertedRowsCount, dollarColumnIndex, String.valueOf(dollarsAndCents[0]));
-        writeToCell(17 + insertedRowsCount, centColumnIndex, String.valueOf(dollarsAndCents[1]));
-
-        // second week
-        dollarsAndCents = dataProvider.getSecondWeekEarned();
-        writeToCell(19 + insertedRowsCount, dollarColumnIndex, String.valueOf(dollarsAndCents[0]));
-        writeToCell(19 + insertedRowsCount, centColumnIndex, String.valueOf(dollarsAndCents[1]));
-
-        // total of two weeks
+        // pre-tax subtotal for combined two week period
         dollarsAndCents = dataProvider.getTotalEarned();
         writeToCell(20 + insertedRowsCount, dollarColumnIndex, String.valueOf(dollarsAndCents[0]));
         writeToCell(20 + insertedRowsCount, centColumnIndex, String.valueOf(dollarsAndCents[1]));
 
-        // the HST amount
+        // HST amount of 13%
         dollarsAndCents = dataProvider.getHstAmount();
         writeToCell(22 + insertedRowsCount, dollarColumnIndex, String.valueOf(dollarsAndCents[0]));
         writeToCell(22 + insertedRowsCount, centColumnIndex, String.valueOf(dollarsAndCents[1]));
 
-        // total including the HST
+        // grand total including HST
         dollarsAndCents = dataProvider.getTotalWithHst();
         writeToCell(24 + insertedRowsCount, dollarColumnIndex, String.valueOf(dollarsAndCents[0]));
         writeToCell(24 + insertedRowsCount, centColumnIndex, String.valueOf(dollarsAndCents[1]));
@@ -244,29 +214,36 @@ public class ExcelFileWriter {
      * creates new rows and pushes rows # 16 or more down
      */
     private void writeSiteAddresses() {
-        List<String> siteAddresses = dataProvider.getSiteAddresses();
+        List<SiteWorkDto> sites = dataProvider.getSites();
 
-        // Tracks how many extra rows to push subsequent cells down
-        // -1 accounts for the first site address line already present in the template
-        // when there are two site addresses, count is (-1 + 2 = 1), so one row to add
-        byte additionalSitesCount = (byte) (siteAddresses.size() - 1);
-        if(additionalSitesCount > 0){
-            insertedRowsCount = additionalSitesCount;
+        List<String> lines = new java.util.ArrayList<>();
+        for (int i = 0; i < sites.size(); i++) {
+            SiteWorkDto site = sites.get(i);
+            String prefix = (i == 0) ? "The site(s): " : "    ";
+            lines.add(prefix + site.getSiteAddress());
+
+            if (site.getWorkDone() != null && !site.getWorkDone().isEmpty()) {
+                lines.add("      - " + String.join(", ", site.getWorkDone()));
+            }
+        }
+
+        if (lines.isEmpty()) {
+            return;
+        }
+
+        // template has 3 blank rows available below the date (rows 16, 17, 18)
+        //  insert extra rows only if there is more than 3 lines
+        int availableRows = 3;
+        int additionalRows = lines.size() - availableRows;
+        if (additionalRows > 0) {
+            insertedRowsCount = (byte) additionalRows;
             createSiteAddressesRows(insertedRowsCount);
         }
 
-        // write all sites in the cells
-        byte rowIndex = 15;
+        int startRowIndex = 16;
         byte columnIndex = 5;
-
-
-        for(int i = 0; i < siteAddresses.size(); i ++){
-            if(i == 0){
-                writeToCell(rowIndex + i, columnIndex, "The site(s): " + siteAddresses.get(i));
-            }
-            else {
-                writeToCell(rowIndex + i, columnIndex, "\t" + siteAddresses.get(i));
-            }
+        for (int i = 0; i < lines.size(); i++) {
+            writeToCell(startRowIndex + i, columnIndex, lines.get(i));
         }
     }
 

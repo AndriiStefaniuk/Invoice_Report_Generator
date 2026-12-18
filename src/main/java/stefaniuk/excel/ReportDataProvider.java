@@ -2,6 +2,7 @@ package stefaniuk.excel;
 
 import stefaniuk.data.IncomingReportDataDto;
 import stefaniuk.data.UserSettings;
+import stefaniuk.data.SiteWorkDto;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -17,6 +18,7 @@ public class ReportDataProvider {
 
     private UserSettings userSettings;
     private IncomingReportDataDto reportData;
+
 
     public ReportDataProvider(UserSettings userSettings, IncomingReportDataDto reportData){
         this.userSettings = userSettings;
@@ -57,7 +59,7 @@ public class ReportDataProvider {
      * returns the period covered by the report in format DD.MM - DD.MM.YYYY
      * @return String object representing the period covered by the report in format DD.MM - DD.MM.YYYY
      */
-    public String getReportPeriod(){
+    public String getReportPeriod() {
         DateTimeFormatter periodStartDateFormat = DateTimeFormatter.ofPattern("dd/MM");
         DateTimeFormatter periodEndDateFormat = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
@@ -65,8 +67,8 @@ public class ReportDataProvider {
         LocalDate periodStartDate = reportData.getPeriodStartDate();
         String formattedStart = periodStartDate.format(periodStartDateFormat);
 
-        // this is the last day of the two week period (SATURDAY), Sunday is not working
-        LocalDate periodEndDate = periodStartDate.plusDays(12);
+        // last day of the two week period (SUNDAY)
+        LocalDate periodEndDate = periodStartDate.plusDays(13);
         String formattedEnd = periodEndDate.format(periodEndDateFormat);
 
         return formattedStart + " - " + formattedEnd;
@@ -74,7 +76,12 @@ public class ReportDataProvider {
 
 
     public String getFullName(){
-        return userSettings.getFullName();
+        return userSettings.getFullName() == null? "" : userSettings.getFullName();
+    }
+
+    public String getPhoneNumber() {
+        String phone = userSettings.getPhoneNumber();
+        return (phone == null) ? "" : phone.trim();
     }
 
     /**
@@ -101,29 +108,28 @@ public class ReportDataProvider {
         return addressParts[1];
     }
 
-    public List<String> getSiteAddresses(){
-        return reportData.getSiteAddresses();
+    public List<SiteWorkDto> getSites() {
+        return (reportData.getSites() == null) ? List.of() : reportData.getSites();
     }
 
 
 
     public String getFirstWeekDate() {
         // start date is always Monday
-        LocalDate week1StartDate =  reportData.getPeriodStartDate();
-        // end date has to fall on Saturday
-        LocalDate week1EndDate = week1StartDate.plusDays(5);
+        LocalDate week1StartDate = reportData.getPeriodStartDate();
+        // end date falls on Sunday
+        LocalDate week1EndDate = week1StartDate.plusDays(6);
 
         DateTimeFormatter formatter = DateTimeFormatter.ofPattern("dd/MM");
 
         return week1StartDate.format(formatter) + " - " + week1EndDate.format(formatter);
     }
 
-
     public String getSecondWeekDate() {
         // start date is always Monday
-        LocalDate week2StartDate =  reportData.getPeriodStartDate().plusDays(7);
-        // end date has to fall on Saturday
-        LocalDate week2EndDate = week2StartDate.plusDays(5);
+        LocalDate week2StartDate = reportData.getPeriodStartDate().plusDays(7);
+        // end date falls on Sunday
+        LocalDate week2EndDate = week2StartDate.plusDays(6);
 
         DateTimeFormatter formatter = DateTimeFormatter.ofPattern("dd/MM");
 

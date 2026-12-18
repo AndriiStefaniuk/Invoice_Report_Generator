@@ -3,6 +3,7 @@ package stefaniuk;
 import stefaniuk.controller.RequestHandler;
 import stefaniuk.controller.Service;
 import stefaniuk.data.IncomingReportDataDto;
+import stefaniuk.data.SiteWorkDto;
 import stefaniuk.data.UserSettings;
 import stefaniuk.database.DBConnector;
 import stefaniuk.database.ReportEntryTableManager;
@@ -38,17 +39,15 @@ public class Main {
 
 
     public static void main(String[] args) {
-        VerificationCodeGenerator v = new VerificationCodeGenerator();
-        System.out.println(v.generateConfirmationCode());
-//        Main main = new Main();
-//        main.initializeDatabases();
-//        main.initializeService();
-//        main.initializeRequestHandler();
-//
-//        main.initializeTestingMethods();
-//
-//        main.setOnShutDown();
-//        main.startTokenCleanUp();
+        Main main = new Main();
+        main.initializeDatabases();
+        main.initializeService();
+        main.initializeRequestHandler();
+
+        main.initializeTestingMethods();
+
+        main.setOnShutDown();
+        main.startTokenCleanUp();
     }
 
 
@@ -98,34 +97,41 @@ public class Main {
 
     private void initializeTestingMethods() {
 
-//        UserSettings userSettings = new UserSettings(
-//                1,
-//                "Yaroslav Stefaniuk",
-//                "1102 - 1750 Bloor Street|Mississauga, ON L4X 1S9",
-//                "796472157RT0001",
-//                28.00
-//        );
-//
-//        IncomingReportDataDto reportData = new IncomingReportDataDto();
-//        reportData.setSiteAddresses(List.of(
-//                "1 Massey Sq. East York"
+        UserSettings userSettings = new UserSettings(
+                1,
+                "Yaroslav Stefaniuk",
+                "437-660-8915",
+                "1102 - 1750 Bloor Street|Mississauga, ON L4X 1S9",
+                "796472157RT0001",
+                28.00
+        );
+
+        IncomingReportDataDto reportData = new IncomingReportDataDto();
+        reportData.setSites(List.of(
+                new SiteWorkDto(
+                        "1 Massey Sq. East York",
+                        List.of("Framing", "Drywall installation"))));
+//                ),
+//                new SiteWorkDto(
+//                        "123 Main St. North York",
+//                        List.of("Trim work")
+//                )
 //        ));
-//
-//
-//        reportData.setPeriodStartDate(LocalDate.of(2026, 9, 7));
-//        reportData.setFirstWeekHours(45.0);
-//        reportData.setSecondWeekHours(50.95);
-//
-//        ReportDataProvider rpd = new ReportDataProvider(userSettings, reportData);
-//
-//        System.out.println("Week 1 Hours Formatted: " + rpd.getFirstWeekHours());
-//        System.out.println("Week 2 Hours Formatted: " + rpd.getSecondWeekHours());
-//        System.out.println("Total Hours Formatted: " + rpd.getTotalHours());
-//
-//        ExcelFileWriter fileWriter = new ExcelFileWriter(rpd);
-//        File reportFile = fileWriter.getReportFile();
-//
-//        System.out.println("Excel file successfully generated at: " + reportFile.getAbsolutePath());
+
+        reportData.setPeriodStartDate(LocalDate.of(2026, 9, 7));
+        reportData.setFirstWeekHours(45.0);
+        reportData.setSecondWeekHours(50.95);
+
+        ReportDataProvider rpd = new ReportDataProvider(userSettings, reportData);
+
+        System.out.println("Week 1 Hours Formatted: " + rpd.getFirstWeekHours());
+        System.out.println("Week 2 Hours Formatted: " + rpd.getSecondWeekHours());
+        System.out.println("Total Hours Formatted: " + rpd.getTotalHours());
+
+        ExcelFileWriter fileWriter = new ExcelFileWriter(rpd);
+        File reportFile = fileWriter.getReportFile();
+
+        System.out.println("Excel file successfully generated at: " + reportFile.getAbsolutePath());
     }
 }
 
