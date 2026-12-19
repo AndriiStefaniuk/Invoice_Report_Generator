@@ -24,9 +24,7 @@ public class IncomingReportDataDto {
     @JsonProperty("second_week_hours")
     private double secondWeekHours;
 
-    /**
-     * only for testing purposes, DON'T USE in actual coding
-     */
+
     public IncomingReportDataDto(List<SiteWorkDto> sites, LocalDate periodStartDate, double firstWeekHours, double secondWeekHours) {
         this.sites = sites;
         this.periodStartDate = periodStartDate;
@@ -42,7 +40,7 @@ public class IncomingReportDataDto {
     /**
      * returns raw date indicating beginning of report period of two weeks, set by user.
      * is not guaranteed to be the Monday, can be any day of week.
-     * (each report starts from Monday and ends on Saturday)
+     * (each report starts from Monday and ends on Sunday)
      * @return LocalDate object entered by user, NOT START OF REPORT PERIOD
      */
 

@@ -7,7 +7,7 @@ import java.time.LocalDate;
 import java.util.List;
 
 /**
- * container class containing report data being sent to client
+ - container class containing report data being sent to client
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class OutgoingReportDataDto {
@@ -15,20 +15,14 @@ public class OutgoingReportDataDto {
     @JsonProperty("sites")
     private List<SiteWorkDto> sites;
 
-    @JsonProperty("first_week_start_date")
-    private LocalDate firstWeekStartDate;
+    @JsonProperty("period_start_date")
+    private LocalDate periodStartDate;
 
-    @JsonProperty("first_week_end_date")
-    private LocalDate firstWeekEndDate;
+    @JsonProperty("period_end_date")
+    private LocalDate periodEndDate;
 
     @JsonProperty("first_week_hours")
     private double firstWeekHours;
-
-    @JsonProperty("second_week_start_date")
-    private LocalDate secondWeekStartDate;
-
-    @JsonProperty("second_week_end_date")
-    private LocalDate secondWeekEndDate;
 
     @JsonProperty("second_week_hours")
     private double secondWeekHours;
@@ -36,15 +30,13 @@ public class OutgoingReportDataDto {
     @JsonProperty("total_amount")
     private String totalAmount;
 
-    public OutgoingReportDataDto(List<SiteWorkDto> sites, LocalDate firstWeekStartDate,
-                                 LocalDate firstWeekEndDate, double firstWeekHours, LocalDate secondWeekStartDate,
-                                 LocalDate secondWeekEndDate, double secondWeekHours, String totalAmount) {
+    public OutgoingReportDataDto(List<SiteWorkDto> sites, LocalDate periodStartDate,
+                                 LocalDate periodEndDate, double firstWeekHours,
+                                 double secondWeekHours, String totalAmount) {
         this.sites = sites;
-        this.firstWeekStartDate = firstWeekStartDate;
-        this.firstWeekEndDate = firstWeekEndDate;
+        this.periodStartDate = periodStartDate;
+        this.periodEndDate = periodEndDate;
         this.firstWeekHours = firstWeekHours;
-        this.secondWeekStartDate = secondWeekStartDate;
-        this.secondWeekEndDate = secondWeekEndDate;
         this.secondWeekHours = secondWeekHours;
         this.totalAmount = totalAmount;
     }
@@ -55,20 +47,20 @@ public class OutgoingReportDataDto {
 
     public void setSites(List<SiteWorkDto> sites) { this.sites = sites; }
 
-    public LocalDate getFirstWeekStartDate() {
-        return firstWeekStartDate;
+    public LocalDate getPeriodStartDate() {
+        return periodStartDate;
     }
 
-    public void setFirstWeekStartDate(LocalDate firstWeekStartDate) {
-        this.firstWeekStartDate = firstWeekStartDate;
+    public void setPeriodStartDate(LocalDate periodStartDate) {
+        this.periodStartDate = periodStartDate;
     }
 
-    public LocalDate getFirstWeekEndDate() {
-        return firstWeekEndDate;
+    public LocalDate getPeriodEndDate() {
+        return periodEndDate;
     }
 
-    public void setFirstWeekEndDate(LocalDate firstWeekEndDate) {
-        this.firstWeekEndDate = firstWeekEndDate;
+    public void setPeriodEndDate(LocalDate periodEndDate) {
+        this.periodEndDate = periodEndDate;
     }
 
     public double getFirstWeekHours() {
@@ -77,22 +69,6 @@ public class OutgoingReportDataDto {
 
     public void setFirstWeekHours(double firstWeekHours) {
         this.firstWeekHours = firstWeekHours;
-    }
-
-    public LocalDate getSecondWeekStartDate() {
-        return secondWeekStartDate;
-    }
-
-    public void setSecondWeekStartDate(LocalDate secondWeekStartDate) {
-        this.secondWeekStartDate = secondWeekStartDate;
-    }
-
-    public LocalDate getSecondWeekEndDate() {
-        return secondWeekEndDate;
-    }
-
-    public void setSecondWeekEndDate(LocalDate secondWeekEndDate) {
-        this.secondWeekEndDate = secondWeekEndDate;
     }
 
     public double getSecondWeekHours() {

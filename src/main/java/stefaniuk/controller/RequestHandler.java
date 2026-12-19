@@ -169,6 +169,39 @@ public class RequestHandler {
     }
 
 
+    /**
+     * redirects the request to generate an Excel report for an existing period to the Service class
+     * @param incomingDataJSON String object in JSON format containing token and the start date of the report
+     * @return boolean representing whether the report generation was successful or not
+     */
+    public boolean generateReport(String incomingDataJSON) {
+        if (!isValidString(incomingDataJSON)) {
+            return false;
+        }
+
+        try {
+            JsonNode rootNode = objectMapper.readTree(incomingDataJSON);
+            String token = rootNode.path("token").asText();
+            LocalDate periodStartDate = objectMapper.convertValue(rootNode.path("report_start_date"), LocalDate.class);
+
+            service.generateReport(token, periodStartDate);
+            return true;
+
+        } catch (JsonProcessingException e) {
+            // TODO: notify client that the JSON format is invalid (HTTP 400)
+            throw new RuntimeException(e);
+        } catch (TokenExpiredException e) {
+            // TODO suggest to sign in again
+            throw new RuntimeException(e);
+        } catch (IllegalArgumentException e) {
+            // TODO notify client that no report exists for the given period or inputs are invalid
+            throw new RuntimeException(e);
+        } catch (Exception e) {
+            // TODO: notify client "Server is currently unavailable, please try again later" (HTTP 500)
+            throw new RuntimeException(e);
+        }
+    }
+
 
     /**
      * redirects the request to update an existing report to the Service class

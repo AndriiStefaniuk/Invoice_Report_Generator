@@ -1,6 +1,6 @@
 package stefaniuk.excel;
 
-import stefaniuk.data.IncomingReportDataDto;
+import stefaniuk.data.OutgoingReportDataDto;
 import stefaniuk.data.UserSettings;
 import stefaniuk.data.SiteWorkDto;
 
@@ -17,10 +17,9 @@ import java.util.Locale;
 public class ReportDataProvider {
 
     private UserSettings userSettings;
-    private IncomingReportDataDto reportData;
+    private OutgoingReportDataDto reportData;
 
-
-    public ReportDataProvider(UserSettings userSettings, IncomingReportDataDto reportData){
+    public ReportDataProvider(UserSettings userSettings, OutgoingReportDataDto reportData) {
         this.userSettings = userSettings;
         this.reportData = reportData;
     }
@@ -30,22 +29,21 @@ public class ReportDataProvider {
         return userSettings.getHstNumber();
     }
 
-
-
     /**
      * generates a 6 digit serial number
      * @return String object representing the 6 digit serial number
      */
-    public String generateSerialNumber(){
+    public String generateSerialNumber() {
         String userId = String.valueOf(userSettings.getId());
 
-        String timePeriod = String.valueOf(reportData.getPeriodStartDate());
+        LocalDate periodStartDate = reportData.getPeriodStartDate();
+        String timePeriod = String.valueOf(periodStartDate);
         timePeriod = timePeriod.substring(5).replace("-", "");
 
         String serialNumber = userId + timePeriod;
 
         // make sure serial number is at least 6 digits
-        while(serialNumber.length() < 6){
+        while (serialNumber.length() < 6) {
             serialNumber = "0" + serialNumber;
         }
 
@@ -56,8 +54,8 @@ public class ReportDataProvider {
     }
 
     /**
-     * returns the period covered by the report in format DD.MM - DD.MM.YYYY
-     * @return String object representing the period covered by the report in format DD.MM - DD.MM.YYYY
+     * returns the period covered by the report in format dd/MM - dd/MM/yyyy
+     * @return String object representing the period covered by the report
      */
     public String getReportPeriod() {
         DateTimeFormatter periodStartDateFormat = DateTimeFormatter.ofPattern("dd/MM");
@@ -113,7 +111,9 @@ public class ReportDataProvider {
     }
 
 
-
+    /**
+     * No longer used in current version (were used in previous version to fulfill outdated invoice format)
+     */
     public String getFirstWeekDate() {
         // start date is always Monday
         LocalDate week1StartDate = reportData.getPeriodStartDate();
@@ -125,9 +125,13 @@ public class ReportDataProvider {
         return week1StartDate.format(formatter) + " - " + week1EndDate.format(formatter);
     }
 
+
+    /**
+     * No longer used in current version (were used in previous version to fulfill outdated invoice format)
+     */
     public String getSecondWeekDate() {
         // start date is always Monday
-        LocalDate week2StartDate = reportData.getPeriodStartDate().plusDays(7);
+        LocalDate week2StartDate = reportData.getPeriodStartDate();
         // end date falls on Sunday
         LocalDate week2EndDate = week2StartDate.plusDays(6);
 
@@ -269,20 +273,12 @@ public class ReportDataProvider {
     }
 
     /**
-     * Returns the grand total (earned subtotal + HST).
+     * Returns the grand total (earned subtotal + HST) directly from the stored database value.
      *
      * @return array of Strings: index 0 is dollars, index 1 is two-digit cents
      */
     public String[] getTotalWithHst() {
-        BigDecimal week1 = calculateEarnedAmount(reportData.getFirstWeekHours());
-        BigDecimal week2 = calculateEarnedAmount(reportData.getSecondWeekHours());
-        BigDecimal totalEarned = week1.add(week2);
-
-        BigDecimal hstRate = new BigDecimal("0.13");
-        BigDecimal hstAmount = totalEarned.multiply(hstRate).setScale(2, RoundingMode.HALF_UP);
-
-        BigDecimal grandTotal = totalEarned.add(hstAmount);
-
+        BigDecimal grandTotal = new BigDecimal(reportData.getTotalAmount());
         return toDollarsAndCents(grandTotal);
     }
 }

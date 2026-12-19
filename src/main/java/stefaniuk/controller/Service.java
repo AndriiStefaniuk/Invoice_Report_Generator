@@ -26,8 +26,6 @@ public class Service {
     private ExcelFileWriter fileWriter;
     private ReportDataProvider dataProvider;
 
-    // temporary objets, used for testing purposes
-    // private String token;
 
 
     public Service(UserTableManager userTableManager, TokenTableManager tokenTableManager,
@@ -140,6 +138,39 @@ public class Service {
         }
 
         reportEntryTableManager.saveReportData(userId, reportData, settings.getHourlyRate());
+    }
+
+    /**
+     * fetches the stored report and user settings from database and generates the Excel report
+     * @param token unique 32 character authentication token assigned to the user
+     * @param periodStartDate LocalDate object representing any day within the starting week of the report period
+     * @throws TokenExpiredException if token is expired
+     * @throws IllegalArgumentException if inputs are invalid or no report exists for the given period
+     */
+    public void generateReport(String token, LocalDate periodStartDate) {
+        if (token == null || token.isBlank() || periodStartDate == null) {
+            throw new IllegalArgumentException("Service -> generateReport(): invalid inputs");
+        }
+
+        int userId = getIdByToken(token);
+        if (userId <= 0) {
+            // token might be expired, suggest sign in again
+            throw new TokenExpiredException("Service -> generateReport(): invalid token");
+        }
+
+        UserSettings settings = userTableManager.fetchUserSettings(userId);
+        if (settings == null) {
+            throw new RuntimeException("Service -> generateReport(): user settings not found");
+        }
+
+        OutgoingReportDataDto reportData = reportEntryTableManager.getReportByStartDate(userId, periodStartDate);
+        if (reportData == null) {
+            throw new IllegalArgumentException("Service -> generateReport(): no report found for period starting " + periodStartDate);
+        }
+
+        this.dataProvider = new ReportDataProvider(settings, reportData);
+        this.fileWriter = new ExcelFileWriter(this.dataProvider);
+        this.fileWriter.getReportFile();
     }
 
     /**

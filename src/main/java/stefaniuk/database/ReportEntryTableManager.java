@@ -136,6 +136,54 @@ public class ReportEntryTableManager {
         }
     }
 
+    /**
+     * retrieves a single report stored in database for specific user and two week period
+     * @param userId int object representing the id of user to look the report for
+     * @param periodStartDate LocalDate object representing any day within the starting week of the report period
+     * @return OutgoingReportDataDto object representing the stored report, or null if no matching report exists
+     * @throws IllegalArgumentException if userId is invalid (less than or equal to 0) or periodStartDate is null
+     * @throws RuntimeException when SQL fails
+     */
+    public OutgoingReportDataDto getReportByStartDate(int userId, LocalDate periodStartDate) {
+        checkConnectionValidity("getReportByStartDate");
+
+        if (userId <= 0 || periodStartDate == null) {
+            throw new IllegalArgumentException("ReportEntryTableManager -> getReportByStartDate(): invalid userId or null periodStartDate");
+        }
+
+        if (!isMonday(periodStartDate)) {
+            periodStartDate = calculatePeriodStartDate(periodStartDate);
+        }
+
+        String sql = "SELECT * FROM report_entries WHERE user_id = ? AND period_start_date = ?";
+        try (PreparedStatement preparedStatement = connection.prepareStatement(sql)) {
+            preparedStatement.setInt(1, userId);
+            preparedStatement.setDate(2, Date.valueOf(periodStartDate));
+
+            try (ResultSet resultSet = preparedStatement.executeQuery()) {
+                if (resultSet.next()) {
+                    String sitesJson = resultSet.getString("sites");
+                    List<SiteWorkDto> sites = (sitesJson == null || sitesJson.isBlank())
+                            ? List.of() : objectMapper.readValue(sitesJson, new TypeReference<List<SiteWorkDto>>() {});
+
+                    // period start date contains the first day of the two week period (Monday)
+                    LocalDate storedPeriodStart = resultSet.getDate("period_start_date").toLocalDate();
+                    // period end date is the Sunday of the second week (13 days after Monday)
+                    LocalDate storedPeriodEnd = storedPeriodStart.plusDays(13);
+
+                    double firstWeekHours = resultSet.getDouble("first_week_hours");
+                    double secondWeekHours = resultSet.getDouble("second_week_hours");
+                    String totalAmount = resultSet.getString("amount");
+
+                    return new OutgoingReportDataDto(sites, storedPeriodStart, storedPeriodEnd,
+                            firstWeekHours, secondWeekHours, totalAmount);
+                }
+            }
+            return null;
+        } catch (SQLException | JsonProcessingException e) {
+            throw new RuntimeException(e);
+        }
+    }
 
     /**
      * deletes report record from the database for the user covering specified two week period of time
@@ -175,11 +223,11 @@ public class ReportEntryTableManager {
     }
 
     /**
-     * retrieves all reports stored in database for specific user
-     * @param userId int object representing the id of user to look the reports for
-     * @return List containing OutgoingReportDataDto objects representing report data stored in the database
-     * @throws RuntimeException when SQL fails
-     * @throws IllegalArgumentException if userId is invalid (less than or equal to 0)
+     - retrieves all reports stored in database for specific user
+     - @param userId int object representing the id of user to look the reports for
+     - @return List containing OutgoingReportDataDto objects representing report data stored in the database
+     - @throws RuntimeException when SQL fails
+     - @throws IllegalArgumentException if userId is invalid (less than or equal to 0)
      */
     public List<OutgoingReportDataDto> getAllReportList(int userId){
         checkConnectionValidity("getAllReportList");
@@ -201,20 +249,16 @@ public class ReportEntryTableManager {
                             ? List.of() : objectMapper.readValue(sitesJson, new TypeReference<List<SiteWorkDto>>() {});
 
                     // period start date contains the first day of the two week period (Monday)
-                    LocalDate firstWeekStartDate = resultSet.getDate("period_start_date").toLocalDate();
-                    LocalDate firstWeekEndDate = getSundayDate(firstWeekStartDate);
-
-                    // Monday of the second week in report
-                    LocalDate secondWeekStartDate = firstWeekStartDate.plusDays(7);
-                    LocalDate secondWeekEndDate = getSundayDate(secondWeekStartDate);
+                    LocalDate periodStartDate = resultSet.getDate("period_start_date").toLocalDate();
+                    // period end date is the Sunday of the second week (13 days after Monday)
+                    LocalDate periodEndDate = periodStartDate.plusDays(13);
 
                     double firstWeekHour = resultSet.getDouble("first_week_hours");
                     double secondWeekHour = resultSet.getDouble("second_week_hours");
                     String totalAmount = resultSet.getString("amount");
 
-
-                    reportDataList.add(new OutgoingReportDataDto(sites, firstWeekStartDate, firstWeekEndDate,
-                            firstWeekHour, secondWeekStartDate, secondWeekEndDate, secondWeekHour, totalAmount));
+                    reportDataList.add(new OutgoingReportDataDto(sites, periodStartDate, periodEndDate,
+                            firstWeekHour, secondWeekHour, totalAmount));
                 }
             }
             return reportDataList;
@@ -222,30 +266,6 @@ public class ReportEntryTableManager {
             throw new RuntimeException(e);
         }
     }
-
-    /**
-     * calculates the date of the end of the working week (Sunday)
-     * of the same week as provided mondayDate which has to be Monday
-     * @param mondayDate LocalDate object representing the Monday of the week
-     * @return LocalDate object representing the Sunday of the same week as mondayDate (Monday)
-     * @throws RuntimeException if the mondayDate provided is not Monday
-     */
-    private LocalDate getSundayDate(LocalDate mondayDate) {
-        if (!isMonday(mondayDate)) {
-            throw new RuntimeException("ReportEntryTableManager -> getSundayDate(): mondayDate should be Monday");
-        }
-
-        // Sunday, used as the end of report week
-        LocalDate weekEndDate = mondayDate.plusDays(6);
-
-        if (weekEndDate.getDayOfWeek() != DayOfWeek.SUNDAY) {
-            // at this point, after previous if statement, this condition should never evaluate to true
-            // still keep it for some case
-            return null;
-        }
-        return weekEndDate;
-    }
-
 
     /**
      * takes raw date as beginning of report invoice period given by user,

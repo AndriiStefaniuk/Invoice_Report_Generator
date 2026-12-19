@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -32,6 +33,7 @@
       --accent-pill: rgba(11, 42, 74, 0.08);
       --warning-red: #B3261E;
       --warning-red-hover: rgba(179, 38, 30, 0.12);
+      --pin-red: #EA4335;
     }
 
     :root[data-theme="dark"] {
@@ -53,6 +55,7 @@
       --accent-pill: rgba(232, 222, 207, 0.12);
       --warning-red: #FF6B6B;
       --warning-red-hover: rgba(255, 107, 107, 0.15);
+      --pin-red: #FF6B5E;
     }
 
     * {
@@ -69,14 +72,16 @@
       justify-content: center;
       align-items: flex-start;
       min-height: 100vh;
+      min-height: 100dvh;
     }
 
     .app-container {
       width: 100%;
-      max-width: 520px;
+      max-width: 560px;
       display: flex;
       flex-direction: column;
       min-height: 100vh;
+      min-height: 100dvh;
       padding-bottom: 40px;
     }
 
@@ -85,6 +90,8 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
       padding: 18px 24px;
       border-bottom: 1px solid var(--border-light);
     }
@@ -93,6 +100,7 @@
       display: flex;
       align-items: center;
       gap: 16px;
+      min-width: 0;
     }
 
     .back-btn {
@@ -198,12 +206,17 @@
       border-radius: 8px;
       padding: 8px 12px;
       margin: 0 0 14px 0;
+      min-width: 0;
       background-color: transparent;
       transition: border-color 0.2s ease;
     }
 
     .custom-fieldset:last-child {
       margin-bottom: 0;
+    }
+
+    .custom-fieldset:focus-within {
+      border-color: var(--primary-blue);
     }
 
     .custom-fieldset legend {
@@ -215,108 +228,237 @@
 
     .custom-fieldset input {
       width: 100%;
+      min-width: 0;
       border: none;
       background: transparent;
-      font-size: 15px;
+      font-size: 16px; /* 16px stops iOS from zooming on focus */
       color: var(--primary-blue);
       outline: none;
       padding: 4px 0;
       font-family: inherit;
-      box-sizing: border-box;
     }
 
     .custom-fieldset input[type="date"] {
       cursor: pointer;
     }
 
-    /* Site Row Input */
-    .site-input-row {
+    /* Hide number spinners (no step buttons) */
+    input[type="number"] {
+      -moz-appearance: textfield;
+      appearance: textfield;
+    }
+    input[type="number"]::-webkit-outer-spin-button,
+    input[type="number"]::-webkit-inner-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+
+    /* Period summary */
+    .period-summary {
+      margin-top: 14px;
+      padding: 10px 14px;
+      border: 1px solid var(--border-light);
+      border-radius: 8px;
+      background-color: var(--accent-pill);
+      font-size: 14px;
+    }
+
+    .period-summary .period-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 2px;
+    }
+
+    .period-summary .period-range {
+      font-weight: 700;
+      overflow-wrap: anywhere;
+    }
+
+    /* Input + button row */
+    .input-row {
       display: flex;
       gap: 10px;
       align-items: center;
     }
 
-    .btn-add-site {
+    .btn-add {
       background-color: var(--btn-action-bg);
       color: var(--btn-action-text);
       border: 1px solid var(--btn-action-border);
       padding: 8px 14px;
+      min-height: 36px;
       border-radius: 8px;
       font-weight: 700;
       font-size: 12px;
       letter-spacing: 0.5px;
       cursor: pointer;
       white-space: nowrap;
+      flex-shrink: 0;
       transition: background-color 0.2s ease, border-color 0.2s ease;
     }
 
-    .btn-add-site:hover {
+    .btn-add:hover {
       background-color: var(--btn-action-hover-bg);
       border-color: var(--primary-blue);
     }
 
-    /* Sites List */
-    .added-sites-box {
-      border: 1px solid var(--border-light);
-      border-radius: 8px;
-      padding: 14px;
+    /* Site cards */
+    .sites-list {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
       margin-top: 14px;
+    }
+
+    .empty-text {
+      margin: 14px 0 0 0;
+      font-size: 14px;
+      color: var(--text-muted);
+    }
+
+    .site-card {
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      padding: 12px 12px 14px 12px;
       background-color: var(--accent-pill);
     }
 
-    .added-sites-title {
-      font-size: 13px;
-      font-weight: 700;
-      margin-bottom: 10px;
-      color: var(--primary-blue);
-      letter-spacing: 0.5px;
+    .site-card.has-error {
+      border-color: var(--warning-red);
     }
 
-    .site-list {
-      list-style: none;
-      padding: 0;
-      margin: 0;
+    .site-header {
       display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-
-    .site-list li {
-      display: flex;
-      justify-content: space-between;
       align-items: center;
-      font-size: 14px;
-      font-weight: 500;
-      padding: 4px 0;
+      gap: 10px;
+      padding-bottom: 10px;
+      margin-bottom: 10px;
       border-bottom: 1px solid var(--border-light);
     }
 
-    .site-list li:last-child {
-      border-bottom: none;
+    .pin-icon {
+      width: 18px;
+      height: 24px;
+      flex-shrink: 0;
+      color: var(--pin-red);
     }
 
-    .site-text-group {
-      display: flex;
-      align-items: center;
-      gap: 8px;
+    .site-address {
+      flex: 1;
+      min-width: 0;
+      font-size: 15px;
+      font-weight: 700;
+      overflow-wrap: anywhere;
     }
 
-    .remove-site-btn {
+    .remove-btn {
       background: none;
       border: none;
       color: var(--warning-red);
       cursor: pointer;
       font-weight: 800;
-      font-size: 16px;
+      font-size: 22px;
       line-height: 1;
-      padding: 4px 6px;
-      border-radius: 4px;
+      width: 34px;
+      height: 34px;
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 6px;
+      padding: 0;
       transition: background-color 0.15s ease;
     }
 
-    .remove-site-btn:hover {
+    .remove-btn:hover {
       background-color: var(--warning-red-hover);
     }
+
+    .remove-btn.small {
+      width: 30px;
+      height: 30px;
+      font-size: 18px;
+    }
+
+    /* Work list inside a site */
+    .work-list {
+      list-style: none;
+      padding: 0;
+      margin: 0 0 10px 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .work-list li {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 14px;
+      padding: 2px 0;
+      border-bottom: 1px solid var(--border-light);
+    }
+
+    .work-list li:last-child {
+      border-bottom: none;
+    }
+
+    .work-list li::before {
+      content: "";
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background-color: var(--text-muted);
+      flex-shrink: 0;
+    }
+
+    .work-text {
+      flex: 1;
+      min-width: 0;
+      padding: 6px 0;
+      overflow-wrap: anywhere;
+    }
+
+    .no-work {
+      margin: 0 0 10px 0;
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    .site-card.has-error .no-work {
+      color: var(--warning-red);
+      font-weight: 600;
+    }
+
+    .work-fieldset {
+      margin-bottom: 0;
+    }
+
+    /* Hours */
+    .hours-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 14px;
+    }
+
+    .hours-grid .custom-fieldset {
+      margin-bottom: 0;
+    }
+
+    /* Messages */
+    .form-message {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 600;
+      text-align: center;
+      min-height: 0;
+    }
+
+    .form-message:empty {
+      display: none;
+    }
+
+    .form-message.error { color: var(--warning-red); }
 
     /* Main Action Button */
     .btn-generate {
@@ -333,7 +475,6 @@
       cursor: pointer;
       box-shadow: 0 4px 10px rgba(0, 0, 0, 0.15);
       transition: background-color 0.2s ease, transform 0.1s ease, border-color 0.2s ease;
-      margin-top: 8px;
     }
 
     .btn-generate:hover {
@@ -345,12 +486,34 @@
       transform: translateY(2px);
     }
 
+    .btn-generate:disabled {
+      opacity: 0.6;
+      cursor: wait;
+    }
+
+    button:focus-visible,
+    a:focus-visible {
+      outline: 2px solid var(--primary-blue);
+      outline-offset: 2px;
+    }
+
     @media (max-width: 480px) {
       .top-nav {
         padding: 14px 16px;
       }
       .content {
         padding: 16px;
+        gap: 16px;
+      }
+      .section-card {
+        padding: 16px;
+      }
+    }
+
+    @media (max-width: 340px) {
+      .input-row {
+        flex-direction: column;
+        align-items: stretch;
       }
     }
   </style>
@@ -409,55 +572,58 @@
 
   <main class="content">
 
-    <!-- Report Dates Card -->
+    <!-- Report Period Card -->
     <div class="section-card">
-      <div class="section-label" data-translate="datesSectionLabel">Report Date Range</div>
+      <div class="section-label" data-translate="datesSectionLabel">Report Period</div>
 
       <fieldset class="custom-fieldset">
-        <legend data-translate="legendStartDate">Report Start Date</legend>
-        <input type="date" id="reportStartDate" value="2026-10-01">
+        <legend data-translate="legendStartDate">Pick any day of the first week</legend>
+        <input type="date" id="reportStartDate">
       </fieldset>
 
-      <fieldset class="custom-fieldset">
-        <legend data-translate="legendEndDate">Report End Date</legend>
-        <input type="date" id="reportEndDate" value="2026-10-14">
-      </fieldset>
-    </div>
-
-    <!-- Site Addresses Card -->
-    <div class="section-card">
-      <div class="section-label" data-translate="sitesSectionLabel">Site Address(es)</div>
-
-      <fieldset class="custom-fieldset">
-        <legend data-translate="legendSiteAddress">New Site Address</legend>
-        <div class="site-input-row">
-          <input type="text" id="siteAddressInput" data-translate-placeholder="siteAddressPlaceholder" placeholder="Enter a site address...">
-          <button type="button" class="btn-add-site" id="btnAddSite" data-translate="btnAddSite">ADD SITE</button>
-        </div>
-      </fieldset>
-
-      <div class="added-sites-box">
-        <div class="added-sites-title" data-translate="addedSitesTitle">Added Sites:</div>
-        <ul class="site-list" id="addedSitesList">
-          <!-- Rendered dynamically -->
-        </ul>
+      <div class="period-summary" aria-live="polite">
+        <div class="period-label" data-translate="periodCoversLabel">Report covers</div>
+        <div class="period-range" id="periodRange"></div>
       </div>
     </div>
 
-    <!-- Hours Breakdown Card -->
+    <!-- Sites and Work Card -->
+    <div class="section-card">
+      <div class="section-label" data-translate="sitesWorkSectionLabel">Sites and Work Done</div>
+
+      <fieldset class="custom-fieldset">
+        <legend data-translate="legendSiteAddress">New Site Address</legend>
+        <div class="input-row">
+          <input type="text" id="siteAddressInput" autocomplete="off" data-translate-placeholder="siteAddressPlaceholder" placeholder="Enter a site address...">
+          <button type="button" class="btn-add" id="btnAddSite" data-translate="btnAddSite">ADD SITE</button>
+        </div>
+      </fieldset>
+
+      <p class="empty-text" id="noSitesText" data-translate="noSitesText">No sites yet. Add a site above, then list the work done there.</p>
+
+      <div class="sites-list" id="sitesList">
+        <!-- Rendered dynamically: one card per site -->
+      </div>
+    </div>
+
+    <!-- Hours Card -->
     <div class="section-card">
       <div class="section-label" data-translate="hoursSectionLabel">Weekly Hours Worked</div>
 
-      <fieldset class="custom-fieldset">
-        <legend data-translate="legendWeekOneHours">Hours Worked: Week 1</legend>
-        <input type="number" id="weekOneHoursInput" step="0.01" min="0" placeholder="0.00">
-      </fieldset>
+      <div class="hours-grid">
+        <fieldset class="custom-fieldset">
+          <legend data-translate="legendWeekOneHours">Hours Worked: Week 1</legend>
+          <input type="number" id="weekOneHoursInput" step="any" min="0" inputmode="decimal" placeholder="0.00">
+        </fieldset>
 
-      <fieldset class="custom-fieldset">
-        <legend data-translate="legendWeekTwoHours">Hours Worked: Week 2</legend>
-        <input type="number" id="weekTwoHoursInput" step="0.01" min="0" placeholder="0.00">
-      </fieldset>
+        <fieldset class="custom-fieldset">
+          <legend data-translate="legendWeekTwoHours">Hours Worked: Week 2</legend>
+          <input type="number" id="weekTwoHoursInput" step="any" min="0" inputmode="decimal" placeholder="0.00">
+        </fieldset>
+      </div>
     </div>
+
+    <p class="form-message" id="formMessage" role="alert"></p>
 
     <!-- Action Button -->
     <button type="button" class="btn-generate" id="generateReportButton" data-translate="btnGenerate">GENERATE EXCEL REPORT</button>
@@ -466,5 +632,6 @@
 </div>
 
 <script type="module" src="../JavaScript/reports/create-report-theme-language.js"></script>
+<script type="module" src="../JavaScript/reports/create-report-form.js"></script>
 </body>
 </html>

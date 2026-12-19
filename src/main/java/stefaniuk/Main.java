@@ -2,9 +2,7 @@ package stefaniuk;
 
 import stefaniuk.controller.RequestHandler;
 import stefaniuk.controller.Service;
-import stefaniuk.data.IncomingReportDataDto;
-import stefaniuk.data.SiteWorkDto;
-import stefaniuk.data.UserSettings;
+import stefaniuk.data.*;
 import stefaniuk.database.DBConnector;
 import stefaniuk.database.ReportEntryTableManager;
 import stefaniuk.database.TokenTableManager;
@@ -44,7 +42,73 @@ public class Main {
         main.initializeService();
         main.initializeRequestHandler();
 
-        main.initializeTestingMethods();
+
+//        main.initializeTestingMethods();
+
+//        String signUpJson = """
+//            {
+//                "username": "aroslav1970stefanuk4.11@gmail.com",
+//                "password": "58995899y.O",
+//                "phone_number": "437-660-8915",
+//                "full_name": "Yaroslav Stefaniuk",
+//                "home_address": "1102 - 1750 Bloor Street|Mississauga, ON L4X 1S9",
+//                "hst_number": "796472157RT0001",
+//                "hourly_rate": 28.00
+//            }
+//            """;
+//
+//        SignInResponseDto signInResponse = main.requestHandler.signUp(signUpJson);
+//        String token = signInResponse.getToken();
+//        System.out.println("User saved. Token: " + token);
+
+
+        String signInJson = """
+        {
+            "username": "aroslav1970stefanuk4.11@gmail.com",
+            "password": "58995899y.O"
+        }
+        """;
+
+        SignInResponseDto signInResponse = main.requestHandler.signIn(signInJson);
+        String token = signInResponse.getToken();
+        System.out.println("Signed in. Token: " + token);
+
+        String saveReportJson = """
+        {
+            "token": "%s",
+            "report_data": {
+                "sites": [
+                    {
+                        "site_address": "1 Massey Sq. East York",
+                        "work_done": ["Framing", "Drywall installation"]
+                    },
+                    {
+                        "site_address": "123 Main St. North York",
+                        "work_done": ["Trim work"]
+                    }
+                ],
+                "period_start_date": "2026-11-18",
+                "first_week_hours": 40.0,
+                "second_week_hours": 37.5
+            }
+        }
+        """.formatted(token);
+
+//        boolean saved = main.requestHandler.saveReport(saveReportJson);
+//        System.out.println("Report saved: " + saved);
+
+        String generateReportJson = """
+        {
+            "token": "%s",
+            "report_start_date": "2026-11-18"
+        }
+        """.formatted(token);
+
+        boolean generated = main.requestHandler.generateReport(generateReportJson);
+        System.out.println("Report generated: " + generated);
+
+
+
 
         main.setOnShutDown();
         main.startTokenCleanUp();
@@ -95,43 +159,53 @@ public class Main {
     }
 
 
-    private void initializeTestingMethods() {
+//     UserSettings userSettings = new UserSettings(
+//                1,
+//                "Yaroslav Stefaniuk",
+//                "437-660-8915",
+//                "1102 - 1750 Bloor Street|Mississauga, ON L4X 1S9",
+//                "796472157RT0001",
+//                28.00
+//        );
+private void initializeTestingMethods() {
 
-        UserSettings userSettings = new UserSettings(
-                1,
-                "Yaroslav Stefaniuk",
-                "437-660-8915",
-                "1102 - 1750 Bloor Street|Mississauga, ON L4X 1S9",
-                "796472157RT0001",
-                28.00
-        );
+    UserSettings userSettings = new UserSettings(
+            1,
+            "Donald McDonald",
+            "437-666-7777",
+            "1234 - 5678 Main Street|Mississauga, ON X1X 1X9",
+            "123456789RT0001",
+            28.00
+    );
 
-        IncomingReportDataDto reportData = new IncomingReportDataDto();
-        reportData.setSites(List.of(
-                new SiteWorkDto(
-                        "1 Massey Sq. East York",
-                        List.of("Framing", "Drywall installation"))));
-//                ),
-//                new SiteWorkDto(
-//                        "123 Main St. North York",
-//                        List.of("Trim work")
-//                )
-//        ));
+    LocalDate periodStartDate = LocalDate.of(2026, 9, 7); // Monday
+    LocalDate periodEndDate = periodStartDate.plusDays(13); // Sunday, 2 weeks later
 
-        reportData.setPeriodStartDate(LocalDate.of(2026, 9, 7));
-        reportData.setFirstWeekHours(45.0);
-        reportData.setSecondWeekHours(50.95);
+    // (45.0 + 50.95) * 28.00 = 2686.60 subtotal; 2686.60 * 1.13 = 3035.858 -> 3035.86
+    OutgoingReportDataDto reportData = new OutgoingReportDataDto(
+            List.of(
+                    new SiteWorkDto(
+                            "1 Massey Sq. East York",
+                            List.of("Framing", "Drywall installation")
+                    )
+            ),
+            periodStartDate,
+            periodEndDate,
+            45.0,
+            50.95,
+            "3035.86"
+    );
 
-        ReportDataProvider rpd = new ReportDataProvider(userSettings, reportData);
+    ReportDataProvider rpd = new ReportDataProvider(userSettings, reportData);
 
-        System.out.println("Week 1 Hours Formatted: " + rpd.getFirstWeekHours());
-        System.out.println("Week 2 Hours Formatted: " + rpd.getSecondWeekHours());
-        System.out.println("Total Hours Formatted: " + rpd.getTotalHours());
+    System.out.println("Week 1 Hours Formatted: " + rpd.getFirstWeekHours());
+    System.out.println("Week 2 Hours Formatted: " + rpd.getSecondWeekHours());
+    System.out.println("Total Hours Formatted: " + rpd.getTotalHours());
 
-        ExcelFileWriter fileWriter = new ExcelFileWriter(rpd);
-        File reportFile = fileWriter.getReportFile();
+    ExcelFileWriter fileWriter = new ExcelFileWriter(rpd);
+    File reportFile = fileWriter.getReportFile();
 
-        System.out.println("Excel file successfully generated at: " + reportFile.getAbsolutePath());
-    }
+    System.out.println("Excel file successfully generated at: " + reportFile.getAbsolutePath());
+}
 }
 

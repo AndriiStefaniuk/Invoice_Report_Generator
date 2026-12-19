@@ -10,7 +10,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class SignInDto {
 
-    @JsonProperty("user_name")
+    @JsonProperty("username")
     private String userName;
 
     @JsonProperty("password")

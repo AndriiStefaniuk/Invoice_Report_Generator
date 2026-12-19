@@ -40,13 +40,13 @@ public class UserTableManager {
         try (PreparedStatement preparedStatement = connection.prepareStatement(sql)) {
 
             // fills in all ? placeholders in sql String with values
-            preparedStatement.setString(1, userData.getUserName());
-            preparedStatement.setString(2, userData.getPassword());
-            preparedStatement.setString(3, userData.getFullName());
-            preparedStatement.setString(4, userData.getHomeAddress());
-            preparedStatement.setString(5, userData.getHstNumber());
+            preparedStatement.setString(1, trimOrNull(userData.getUserName()));
+            preparedStatement.setString(2, userData.getPassword()); // leave password untouched
+            preparedStatement.setString(3, trimOrNull(userData.getFullName()));
+            preparedStatement.setString(4, trimOrNull(userData.getHomeAddress()));
+            preparedStatement.setString(5, trimOrNull(userData.getHstNumber()));
             preparedStatement.setDouble(6, userData.getHourlyRate());
-            preparedStatement.setString(7, userData.getPhoneNumber());
+            preparedStatement.setString(7, trimOrNull(userData.getPhoneNumber()));
 
             int rowsInserted = preparedStatement.executeUpdate();
 
@@ -77,7 +77,7 @@ public class UserTableManager {
 
         try (PreparedStatement preparedStatement = connection.prepareStatement(sql)) {
             // fills in all ? placeholders in sql String with values
-            preparedStatement.setString(1, singInData.getUserName());
+            preparedStatement.setString(1, trimOrNull(singInData.getUserName()));
             preparedStatement.setString(2, singInData.getPassword());
 
             // Executes the query to fetch the stored id of user with provided username and password
@@ -102,7 +102,7 @@ public class UserTableManager {
      */
     public UserSettings fetchUserSettings(int id){
         // getIDbyNameAndPassword() returns id -1 if no user found
-        if(id == -1) return null;
+        if (id <= 0) return null;
 
         checkConnectionValidity("fetchUserSettings");
 
@@ -143,7 +143,7 @@ public class UserTableManager {
      */
     public UserSettingsResponseDto fetchUserSettingsDto(int id){
         // getIDbyNameAndPassword() returns id -1 if no user found
-        if(id == -1) return null;
+        if (id <= 0) return null;
 
         checkConnectionValidity("fetchUserSettingsDto");
 
@@ -195,13 +195,13 @@ public class UserTableManager {
 
         try (PreparedStatement preparedStatement = connection.prepareStatement(sql)) {
             // fills in ? placeholders in sql String with  values
-            preparedStatement.setString(1, userData.getUserName());
-            preparedStatement.setString(2, userData.getPassword());
-            preparedStatement.setString(3, userData.getFullName());
-            preparedStatement.setString(4, userData.getHomeAddress());
-            preparedStatement.setString(5, userData.getHstNumber());
+            preparedStatement.setString(1, trimOrNull(userData.getUserName()));
+            preparedStatement.setString(2, userData.getPassword()); // leave password untouched
+            preparedStatement.setString(3, trimOrNull(userData.getFullName()));
+            preparedStatement.setString(4, trimOrNull(userData.getHomeAddress()));
+            preparedStatement.setString(5, trimOrNull(userData.getHstNumber()));
             preparedStatement.setDouble(6, userData.getHourlyRate());
-            preparedStatement.setString(7, userData.getPhoneNumber());
+            preparedStatement.setString(7, trimOrNull(userData.getPhoneNumber()));
             preparedStatement.setInt(8, userID);
 
             preparedStatement.executeUpdate();
@@ -228,7 +228,7 @@ public class UserTableManager {
         try (PreparedStatement preparedStatement = connection.prepareStatement(sql)) {
 
             // fills in ? placeholders in sql String with values
-            preparedStatement.setString(1, userData.getUserName());
+            preparedStatement.setString(1, trimOrNull(userData.getUserName()));
 
             try (ResultSet resultSet = preparedStatement.executeQuery()) {
 
@@ -241,6 +241,10 @@ public class UserTableManager {
             throw new RuntimeException(sqlException);
         }
         return false;
+    }
+
+    private String trimOrNull(String value) {
+        return (value == null) ? null : value.trim();
     }
 
     /**
