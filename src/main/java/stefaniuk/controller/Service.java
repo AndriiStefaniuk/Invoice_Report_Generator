@@ -13,6 +13,9 @@ import stefaniuk.exceptions.ReportOverlapException;
 import stefaniuk.exceptions.TokenExpiredException;
 import stefaniuk.exceptions.UserAlreadyExistsException;
 import stefaniuk.exceptions.UserNotFoundException;
+import stefaniuk.exceptions.InvalidVerificationCodeException;
+import stefaniuk.exceptions.ReportNotFoundException;
+import stefaniuk.exceptions.VerificationAttemptsExceededException;
 
 
 import java.time.LocalDate;
@@ -81,7 +84,9 @@ public class Service {
      * @return SignInResponseDto object representing the auth token and user settings
      * @throws TokenExpiredException if the pending registration or verification code has expired
      * @throws UserAlreadyExistsException if the username/email was registered while waiting for verification
-     * @throws IllegalArgumentException if inputs are invalid, code does not match, or no attempts are left
+     * @throws InvalidVerificationCodeException if the submitted code does not match and attempts remain
+     * @throws VerificationAttemptsExceededException if no verification attempts are left
+     * @throws IllegalArgumentException if inputs are invalid or pending registration is not found
      */
     public SignInResponseDto verifyEmailAndSignUp(String pendingToken, String code){
         if (pendingToken == null || pendingToken.isBlank() || code == null || code.isBlank()) {
@@ -100,7 +105,7 @@ public class Service {
 
         int attemptsLeft = pendingRegistrationsTableManager.getAttemptsLeft(pendingToken);
         if (attemptsLeft <= 0) {
-            throw new IllegalArgumentException("Service -> verifyEmailAndSignUp(): no verification attempts left");
+            throw new VerificationAttemptsExceededException("Service -> verifyEmailAndSignUp(): no verification attempts left");
         }
 
         String storedCode = pendingRegistrationsTableManager.getVerificationCode(pendingToken);
@@ -109,9 +114,9 @@ public class Service {
         if (storedCode == null || !storedCode.equals(normalizedInputCode)) {
             int remaining = pendingRegistrationsTableManager.decrementAttemptsLeft(pendingToken);
             if (remaining <= 0) {
-                throw new IllegalArgumentException("Service -> verifyEmailAndSignUp(): invalid code, account verification is now blocked");
+                throw new VerificationAttemptsExceededException("Service -> verifyEmailAndSignUp(): invalid code, account verification is now blocked");
             }
-            throw new IllegalArgumentException("Service -> verifyEmailAndSignUp(): invalid code, attempts left: " + remaining);
+            throw new InvalidVerificationCodeException("Service -> verifyEmailAndSignUp(): invalid code", remaining);
         }
 
         // re-check in case someone else registered the same username/email during the 5-minute window
@@ -216,7 +221,8 @@ public class Service {
      * @param token unique 32 character authentication token assigned to the user
      * @param periodStartDate LocalDate object representing any day within the starting week of the report period
      * @throws TokenExpiredException if token is expired
-     * @throws IllegalArgumentException if inputs are invalid or no report exists for the given period
+     * @throws ReportNotFoundException if no report exists for the given period
+     * @throws IllegalArgumentException if inputs are invalid
      */
     public void generateReport(String token, LocalDate periodStartDate) {
         if (token == null || token.isBlank() || periodStartDate == null) {
@@ -236,7 +242,7 @@ public class Service {
 
         OutgoingReportDataDto reportData = reportEntryTableManager.getReportByStartDate(userId, periodStartDate);
         if (reportData == null) {
-            throw new IllegalArgumentException("Service -> generateReport(): no report found for period starting " + periodStartDate);
+            throw new ReportNotFoundException("Service -> generateReport(): no report found for period starting " + periodStartDate);
         }
 
         this.dataProvider = new ReportDataProvider(settings, reportData);

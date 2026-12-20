@@ -8,6 +8,10 @@ import stefaniuk.exceptions.ReportOverlapException;
 import stefaniuk.exceptions.TokenExpiredException;
 import stefaniuk.exceptions.UserAlreadyExistsException;
 import stefaniuk.exceptions.UserNotFoundException;
+import stefaniuk.exceptions.EmailDeliveryException;
+import stefaniuk.exceptions.InvalidVerificationCodeException;
+import stefaniuk.exceptions.ReportNotFoundException;
+import stefaniuk.exceptions.VerificationAttemptsExceededException;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -48,6 +52,9 @@ public class RequestHandler {
         } catch (IllegalArgumentException e){
             // TODO: notify userData probably contains invalid (probably empty or null) fields
             throw new RuntimeException(e);
+        } catch (EmailDeliveryException e) {
+            // TODO: notify client that verification email failed to send and to check the address / retry
+            throw new RuntimeException(e);
         } catch (Exception e) {
             // TODO: notify client "Server is currently unavailable, please try again later" (HTTP 500)
             throw new RuntimeException(e);
@@ -80,8 +87,14 @@ public class RequestHandler {
         } catch (TokenExpiredException e){
             // TODO: notify client that the pending registration or code expired
             throw new RuntimeException(e);
-        } catch (IllegalArgumentException e){
-            // TODO: notify client that code is invalid, inputs are missing, or max attempts reached
+        } catch (InvalidVerificationCodeException e) {
+            // TODO: notify client that code is wrong and pass e.getAttemptsLeft()
+            throw new RuntimeException(e);
+        } catch (VerificationAttemptsExceededException e) {
+            // TODO: notify client that max attempts were reached and they must sign up again
+            throw new RuntimeException(e);
+        } catch (IllegalArgumentException e) {
+            // TODO: notify client that inputs are missing or pending registration was not found
             throw new RuntimeException(e);
         } catch (Exception e) {
             // TODO: notify client "Server is currently unavailable, please try again later" (HTTP 500)
@@ -225,8 +238,11 @@ public class RequestHandler {
         } catch (TokenExpiredException e) {
             // TODO suggest to sign in again
             throw new RuntimeException(e);
+        } catch (ReportNotFoundException e) {
+            // TODO: notify client that no report exists for the given period (HTTP 404)
+            throw new RuntimeException(e);
         } catch (IllegalArgumentException e) {
-            // TODO notify client that no report exists for the given period or inputs are invalid
+            // TODO: notify client that inputs are invalid (HTTP 400)
             throw new RuntimeException(e);
         } catch (Exception e) {
             // TODO: notify client "Server is currently unavailable, please try again later" (HTTP 500)
