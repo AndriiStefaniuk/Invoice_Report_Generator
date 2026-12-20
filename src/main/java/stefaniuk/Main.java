@@ -3,10 +3,8 @@ package stefaniuk;
 import stefaniuk.controller.RequestHandler;
 import stefaniuk.controller.Service;
 import stefaniuk.data.*;
-import stefaniuk.database.DBConnector;
-import stefaniuk.database.ReportEntryTableManager;
-import stefaniuk.database.TokenTableManager;
-import stefaniuk.database.UserTableManager;
+import stefaniuk.database.*;
+import stefaniuk.email.EmailSender;
 import stefaniuk.email.VerificationCodeGenerator;
 import stefaniuk.excel.ExcelFileWriter;
 import stefaniuk.excel.ReportDataProvider;
@@ -33,6 +31,9 @@ public class Main {
     private UserTableManager userTableManager;
     private ReportEntryTableManager reportEntryTableManager;
     private TokenTableManager tokenTableManager;
+    private PendingRegistrationsTableManager pendingRegistrationsTableManager;
+    private VerificationCodeGenerator verificationCodeGenerator;
+    private EmailSender emailSender;
     private final ScheduledExecutorService scheduler = Executors.newScheduledThreadPool(1);
 
 
@@ -120,10 +121,20 @@ public class Main {
         this.userTableManager = new UserTableManager(dbConnector.getConnection());
         this.reportEntryTableManager = new ReportEntryTableManager(dbConnector.getConnection());
         this.tokenTableManager = new TokenTableManager(dbConnector.getConnection());
+        this.pendingRegistrationsTableManager = new PendingRegistrationsTableManager(dbConnector.getConnection());
     }
 
     private void initializeService(){
-        this.service = new Service(userTableManager, tokenTableManager, reportEntryTableManager);
+        this.verificationCodeGenerator = new VerificationCodeGenerator();
+        this.emailSender = new EmailSender();
+        this.service = new Service(
+                userTableManager,
+                tokenTableManager,
+                reportEntryTableManager,
+                pendingRegistrationsTableManager,
+                verificationCodeGenerator,
+                emailSender
+        );
     }
 
     private void initializeRequestHandler(){
@@ -146,6 +157,7 @@ public class Main {
         Runnable tokenCleanUp = () -> {
             try {
                 tokenTableManager.cleanUpExpiredTokens();
+                pendingRegistrationsTableManager.cleanUpExpiredPendingRegistrations();
             } catch (Exception e) {
                 System.err.println("Error while doing token cleanup: " + e.getMessage());
             }

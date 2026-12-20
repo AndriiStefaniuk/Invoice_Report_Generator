@@ -1,3 +1,5 @@
+import { translations } from "./create-report-theme-language.js";
+
 const reportStartDateField = document.getElementById("reportStartDate");
 const periodRangeDisplay = document.getElementById("periodRange");
 const siteAddressField = document.getElementById("siteAddressInput");
@@ -8,6 +10,17 @@ const weekOneHoursField = document.getElementById("weekOneHoursInput");
 const weekTwoHoursField = document.getElementById("weekTwoHoursInput");
 const generateReportButton = document.getElementById("generateReportButton");
 const formMessageLabel = document.getElementById("formMessage");
+const reportSavedPopup = document.getElementById("reportSavedPopup");
+const goToMainButton = document.getElementById("btnGoToMain");
+const addAnotherReportButton = document.getElementById("btnAddAnotherReport");
+const siteSuggestionsList = document.getElementById("siteSuggestions");
+
+const SAVED_SITES_KEY = "saved_report_sites";
+const SAVED_WORK_KEY = "saved_report_work";
+
+let savedSites = [];
+let savedWorkItems = [];
+
 
 // SVG icon for the red map pin shown beside each site address
 const MAP_PIN_SVG =
@@ -30,33 +43,51 @@ if (document.readyState === "loading") {
 
 
 /**
- - Runs initial setup and binds all page event listeners.
+ * Runs initial setup and binds all page event listeners
  */
 function initializePage() {
+    loadHistoryFromStorage();
     initializeDefaultDate();
     addEventListeners();
     addHoursFieldListener(weekOneHoursField);
     addHoursFieldListener(weekTwoHoursField);
     addGenerateButtonListener();
+    addSuccessModalListeners();
     renderSites();
 }
 
 
 /**
- - Sets the default report start date to today and updates the displayed two-week range.
+ * Sets the default report start date to (today - 14 days) and updates the displayed two-week range
  */
 function initializeDefaultDate() {
-    reportStartDateField.value = formatDateToIso(new Date());
+    const defaultDate = new Date();
+    defaultDate.setDate(defaultDate.getDate() - 14);
+    reportStartDateField.value = formatDateToIso(defaultDate);
     updatePeriodRangeDisplay();
 }
 
 
 /**
- - Binds click, input, and keyboard listeners to the static form controls and dynamic site list.
+ * Binds click, input, and keyboard listeners to the form controls and dynamic site list
  */
 function addEventListeners() {
     addSiteButton.addEventListener("click", () => {
         addSite(siteAddressField.value);
+    });
+
+    weekOneHoursField.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" || event.key === "Return") {
+            event.preventDefault();
+            weekTwoHoursField.focus();
+        }
+    });
+
+    weekTwoHoursField.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" || event.key === "Return") {
+            event.preventDefault();
+            generateReport();
+        }
     });
 
     siteAddressField.addEventListener("keydown", (event) => {
@@ -64,10 +95,6 @@ function addEventListeners() {
             event.preventDefault();
             addSite(event.target.value);
         }
-    });
-
-    siteAddressField.addEventListener("input", () => {
-        clearFormMessage();
     });
 
     reportStartDateField.addEventListener("change", () => {
@@ -80,22 +107,107 @@ function addEventListeners() {
         clearFormMessage();
     });
 
-    sitesListContainer.addEventListener("click", (event) => {
-        const clickedButton = event.target.closest("button[data-action]");
-        if (!clickedButton) {
+    sitesListContainer.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" && event.target.getAttribute("data-role") === "work-input") {
+            event.preventDefault();
+            const siteIndex = Number(event.target.getAttribute("data-site-index"));
+            addWorkItem(siteIndex);
+        }
+    });
+
+    siteAddressField.addEventListener("focus", () => {
+        hideAllDropdowns();
+        renderSuggestionsDropdown(siteSuggestionsList, savedSites, siteAddressField.value, "site");
+    });
+
+    siteAddressField.addEventListener("input", () => {
+        clearFormMessage();
+        renderSuggestionsDropdown(siteSuggestionsList, savedSites, siteAddressField.value, "site");
+    });
+
+    siteSuggestionsList.addEventListener("mousedown", (event) => {
+        // Prevent input blur before click registers
+        event.preventDefault();
+    });
+
+    siteSuggestionsList.addEventListener("click", (event) => {
+        const target = event.target.closest("[data-action]");
+        if (!target) {
             return;
         }
 
-        const action = clickedButton.getAttribute("data-action");
-        const siteIndex = Number(clickedButton.getAttribute("data-site-index"));
+        const action = target.getAttribute("data-action");
+        const value = target.getAttribute("data-value");
+
+        if (action === "select-suggestion") {
+            siteAddressField.value = value;
+            siteSuggestionsList.hidden = true;
+            siteAddressField.focus();
+        } else if (action === "delete-suggestion") {
+            removeValueFromList(savedSites, value);
+            renderSuggestionsDropdown(siteSuggestionsList, savedSites, siteAddressField.value, "site");
+        }
+    });
+
+    sitesListContainer.addEventListener("focusin", (event) => {
+        if (event.target.getAttribute("data-role") === "work-input") {
+            const siteIndex = Number(event.target.getAttribute("data-site-index"));
+            const dropdown = sitesListContainer.querySelector(
+                'ul[data-role="work-suggestions"][data-site-index="' + siteIndex + '"]'
+            );
+            hideAllDropdowns();
+            renderSuggestionsDropdown(dropdown, savedWorkItems, event.target.value, "work", siteIndex);
+        }
+    });
+
+    sitesListContainer.addEventListener("mousedown", (event) => {
+        if (event.target.closest(".suggestions-dropdown")) {
+            event.preventDefault();
+        }
+    });
+
+    sitesListContainer.addEventListener("click", (event) => {
+        const target = event.target.closest("[data-action]");
+        if (!target) {
+            return;
+        }
+
+        const action = target.getAttribute("data-action");
+        const siteIndex = Number(target.getAttribute("data-site-index"));
 
         if (action === "remove-site") {
             removeSite(siteIndex);
         } else if (action === "remove-work") {
-            const workIndex = Number(clickedButton.getAttribute("data-work-index"));
+            const workIndex = Number(target.getAttribute("data-work-index"));
             removeWorkItem(siteIndex, workIndex);
         } else if (action === "add-work") {
             addWorkItem(siteIndex);
+        } else if (action === "select-suggestion") {
+            const value = target.getAttribute("data-value");
+            sitesList[siteIndex].draftWork = value;
+            const input = sitesListContainer.querySelector(
+                'input[data-role="work-input"][data-site-index="' + siteIndex + '"]'
+            );
+            const dropdown = sitesListContainer.querySelector(
+                'ul[data-role="work-suggestions"][data-site-index="' + siteIndex + '"]'
+            );
+            if (input) {
+                input.value = value;
+                input.focus();
+            }
+            if (dropdown) {
+                dropdown.hidden = true;
+            }
+        } else if (action === "delete-suggestion") {
+            const value = target.getAttribute("data-value");
+            removeValueFromList(savedWorkItems, value);
+            const input = sitesListContainer.querySelector(
+                'input[data-role="work-input"][data-site-index="' + siteIndex + '"]'
+            );
+            const dropdown = sitesListContainer.querySelector(
+                'ul[data-role="work-suggestions"][data-site-index="' + siteIndex + '"]'
+            );
+            renderSuggestionsDropdown(dropdown, savedWorkItems, input ? input.value : "", "work", siteIndex);
         }
     });
 
@@ -104,24 +216,26 @@ function addEventListeners() {
             const siteIndex = Number(event.target.getAttribute("data-site-index"));
             sitesList[siteIndex].draftWork = event.target.value;
             clearFormMessage();
+            const dropdown = sitesListContainer.querySelector(
+                'ul[data-role="work-suggestions"][data-site-index="' + siteIndex + '"]'
+            );
+            renderSuggestionsDropdown(dropdown, savedWorkItems, event.target.value, "work", siteIndex);
         }
     });
 
-    sitesListContainer.addEventListener("keydown", (event) => {
-        if (event.key === "Enter" && event.target.getAttribute("data-role") === "work-input") {
-            event.preventDefault();
-            const siteIndex = Number(event.target.getAttribute("data-site-index"));
-            addWorkItem(siteIndex);
+    document.addEventListener("click", (event) => {
+        if (!event.target.closest(".autocomplete-wrapper")) {
+            hideAllDropdowns();
         }
     });
 }
 
 
 /**
- - Prevents invalid input on a weekly hours field by checking the `input` event.
- - Strips non-numeric characters and blocks more than two decimal places.
- - Also stops mouse wheel scrolling from accidentally changing the number.
- - @param {HTMLInputElement} hoursField - The hours input element to attach listeners to
+ * Prevents invalid input on a weekly hours field by checking the "input" event.
+ * Blocks non-numeric characters and blocks more than two decimal places.
+ * Stops mouse wheel scrolling from accidentally changing the number.
+ * @param {HTMLInputElement} hoursField The hours input element to attach listeners to
  */
 function addHoursFieldListener(hoursField) {
     hoursField.addEventListener("input", () => {
@@ -135,7 +249,6 @@ function addHoursFieldListener(hoursField) {
                 hoursField.value = integerPart + "." + decimalPart.slice(0, 2);
             }
         }
-
         clearFormMessage();
     });
 
@@ -146,7 +259,7 @@ function addHoursFieldListener(hoursField) {
 
 
 /**
- - Binds click event on the generate report button to validate and build the JSON payload.
+ * Binds click event on the generate report button to validate and build the JSON payload
  */
 function addGenerateButtonListener() {
     generateReportButton.addEventListener("click", () => {
@@ -156,12 +269,37 @@ function addGenerateButtonListener() {
 
 
 /**
- - Converts a Date object into ISO string format "YYYY-MM-DD" using local time.
- - @param {Date} date - Date object to format
- - @returns {string} Date formatted as YYYY-MM-DD
+ * Makes the "Go to Main Page" and "Add Another Report" buttons work
+ * in the pop-up when report is saved.
+ */
+function addSuccessModalListeners() {
+    goToMainButton.addEventListener("click", () => {
+        window.location.href = "main.html";
+    });
+
+    addAnotherReportButton.addEventListener("click", () => {
+        window.location.reload();
+    });
+}
+
+
+/**
+ * Displays the centered success modal after a report is saved and focuses the primary action.
+ */
+function showSuccessModal() {
+    reportSavedPopup.hidden = false;
+    goToMainButton.focus();
+}
+
+
+/**
+ * Converts a Date object into ISO string format "YYYY-MM-DD" using local time
+ * @param {Date} date Date object to format
+ * @returns {string} Date formatted as YYYY-MM-DD
  */
 function formatDateToIso(date) {
     const year = date.getFullYear();
+    // turn the zero indexed month into 2 digit month representation
     const month = String(date.getMonth() + 1).padStart(2, "0");
     const day = String(date.getDate()).padStart(2, "0");
     return year + "-" + month + "-" + day;
@@ -169,9 +307,9 @@ function formatDateToIso(date) {
 
 
 /**
- - Parses a "YYYY-MM-DD" string into a local Date object.
- - @param {string} dateString - Raw value from the date input
- - @returns {Date|null} Parsed Date object, or null if invalid
+ * Parses a "YYYY-MM-DD" string into a local Date object
+ * @param {string} dateString Raw value from the date input
+ * @returns {Date|null} Parsed Date object, or null if invalid
  */
 function parseIsoDate(dateString) {
     if (!dateString || typeof dateString !== "string") {
@@ -196,8 +334,8 @@ function parseIsoDate(dateString) {
 
 
 /**
- - Calculates the Monday of the selected week and the Sunday two weeks ahead,
- - then displays the covered period inside the period summary box.
+ * Calculates the Monday of the selected week and the Sunday two weeks ahead,
+ * displays the covered period inside the period summary box.
  */
 function updatePeriodRangeDisplay() {
     const selectedDate = parseIsoDate(reportStartDateField.value);
@@ -235,30 +373,43 @@ function updatePeriodRangeDisplay() {
 
 
 /**
- - Displays an error message at the bottom of the form.
- - @param {string} message - Error text to display
+ * Displays an error message at the bottom of the form
+ * @param {string} errorKey Translation key from translations
  */
-function showFormError(message) {
-    formMessageLabel.textContent = message;
+function showFormError(errorKey) {
+    formMessageLabel.setAttribute("data-error-key", errorKey);
+    formMessageLabel.textContent = getTranslation(errorKey);
     formMessageLabel.className = "form-message error";
 }
 
 
 /**
- - Clears the form-level error message.
+ * Clears the form-level error message (at the bottom of the form)
  */
 function clearFormMessage() {
+    formMessageLabel.removeAttribute("data-error-key");
     formMessageLabel.textContent = "";
     formMessageLabel.className = "form-message";
 }
 
+/**
+ * Looks up a translation string by key for the current document language
+ * Defaults to English if the language or key is missing
+ * @param {string} key Translation key from translations
+ * @returns {string} Localized string
+ */
+function getTranslation(key) {
+    const lang = document.documentElement.lang || "en";
+    const langDict = translations[lang] || translations.en;
+    return langDict[key] || translations.en[key] || key;
+}
 
 /**
- - Creates a DOM element with optional class name and text content.
- - @param {string} tagName - HTML tag name (e.g., "div", "button")
- - @param {string} className - Optional CSS class name
- - @param {string} textContent - Optional plain text inside the element
- - @returns {HTMLElement} Created element
+ * Creates a DOM element with optional class name and text content.
+ * @param {string} tagName HTML tag name (e.g., "div", "button")
+ * @param {string} className Optional CSS class name
+ * @param {string} textContent Optional plain text inside the element
+ * @returns {HTMLElement} Created element
  */
 function createElement(tagName, className, textContent) {
     const element = document.createElement(tagName);
@@ -273,8 +424,8 @@ function createElement(tagName, className, textContent) {
 
 
 /**
- - Rebuilds the list of site cards and their nested work items inside sitesListContainer.
- - @param {number|null} focusSiteIndex - Optional index of the site whose work input should receive focus
+ * Rebuilds the list of site cards and their nested work items inside sitesListContainer
+ * @param {number|null} focusSiteIndex Optional index of the site whose work input should be focused
  */
 function renderSites(focusSiteIndex = null) {
     sitesListContainer.replaceChildren();
@@ -294,7 +445,7 @@ function renderSites(focusSiteIndex = null) {
             card.classList.add("has-error");
         }
 
-        // Site header: red map pin + address + remove button beside it
+        // Site header: red map pin, address, remove button beside it
         const header = createElement("div", "site-header");
         header.insertAdjacentHTML("beforeend", MAP_PIN_SVG);
         header.appendChild(createElement("div", "site-address", site.address));
@@ -303,13 +454,13 @@ function renderSites(focusSiteIndex = null) {
         removeSiteButton.type = "button";
         removeSiteButton.setAttribute("data-action", "remove-site");
         removeSiteButton.setAttribute("data-site-index", i);
-        removeSiteButton.setAttribute("aria-label", "Remove site: " + site.address);
+        removeSiteButton.setAttribute("aria-label", getTranslation("removeSiteAria") + ": " + site.address);
         header.appendChild(removeSiteButton);
         card.appendChild(header);
 
-        // Work items list inside this site
+        // work items list inside this site
         if (site.workDone.length === 0) {
-            card.appendChild(createElement("p", "no-work", "Add at least one work item for this site."));
+            card.appendChild(createElement("p", "no-work", getTranslation("noWorkText")));
         } else {
             const workUl = createElement("ul", "work-list");
             for (let j = 0; j < site.workDone.length; j++) {
@@ -322,7 +473,7 @@ function renderSites(focusSiteIndex = null) {
                 removeWorkButton.setAttribute("data-action", "remove-work");
                 removeWorkButton.setAttribute("data-site-index", i);
                 removeWorkButton.setAttribute("data-work-index", j);
-                removeWorkButton.setAttribute("aria-label", "Remove work item: " + taskText);
+                removeWorkButton.setAttribute("aria-label", getTranslation("removeWorkAria") + ": " + taskText);
 
                 workLi.appendChild(removeWorkButton);
                 workUl.appendChild(workLi);
@@ -330,25 +481,35 @@ function renderSites(focusSiteIndex = null) {
             card.appendChild(workUl);
         }
 
-        // Input row for adding a new work item to this site
+        // input row for adding a new work item to this site
         const workFieldset = createElement("fieldset", "custom-fieldset work-fieldset");
-        workFieldset.appendChild(createElement("legend", "", "Work done at this site"));
+        workFieldset.appendChild(createElement("legend", "", getTranslation("legendWorkDone")));
 
         const inputRow = createElement("div", "input-row");
+        const workWrapper = createElement("div", "autocomplete-wrapper");
+
         const workInput = document.createElement("input");
         workInput.type = "text";
         workInput.autocomplete = "off";
-        workInput.placeholder = "Describe one task...";
+        workInput.placeholder = getTranslation("workDonePlaceholder");
         workInput.value = site.draftWork;
         workInput.setAttribute("data-role", "work-input");
         workInput.setAttribute("data-site-index", i);
 
-        const addWorkButton = createElement("button", "btn-add", "ADD WORK");
+        const workDropdown = createElement("ul", "suggestions-dropdown");
+        workDropdown.setAttribute("data-role", "work-suggestions");
+        workDropdown.setAttribute("data-site-index", i);
+        workDropdown.hidden = true;
+
+        workWrapper.appendChild(workInput);
+        workWrapper.appendChild(workDropdown);
+
+        const addWorkButton = createElement("button", "btn-add", getTranslation("btnAddWork"));
         addWorkButton.type = "button";
         addWorkButton.setAttribute("data-action", "add-work");
         addWorkButton.setAttribute("data-site-index", i);
 
-        inputRow.appendChild(workInput);
+        inputRow.appendChild(workWrapper);
         inputRow.appendChild(addWorkButton);
         workFieldset.appendChild(inputRow);
         card.appendChild(workFieldset);
@@ -368,15 +529,188 @@ function renderSites(focusSiteIndex = null) {
 
 
 /**
- - Adds a new site to sitesList and moves focus directly into that site's work-done input.
- - If the site already exists, jumps focus to the existing site instead of duplicating it.
- - @param {string} rawSiteValue - Value entered in the site input field
+ * Loads saved site addresses and work items from localStorage into working arrays
+ */
+function loadHistoryFromStorage() {
+    try {
+        const rawSites = localStorage.getItem(SAVED_SITES_KEY);
+        const parsedSites = rawSites ? JSON.parse(rawSites) : [];
+        savedSites = Array.isArray(parsedSites) ? parsedSites : [];
+    } catch (error) {
+        savedSites = [];
+    }
+
+    try {
+        const rawWork = localStorage.getItem(SAVED_WORK_KEY);
+        const parsedWork = rawWork ? JSON.parse(rawWork) : [];
+        savedWorkItems = Array.isArray(parsedWork) ? parsedWork : [];
+    } catch (error) {
+        savedWorkItems = [];
+    }
+}
+
+
+/**
+ * Adds a value into a working array if it does not already exist ignoring cases
+ * @param {string[]} list  array to update
+ * @param {string} rawValue candidate string to add
+ */
+function addUniqueValue(list, rawValue) {
+    if (!rawValue || typeof rawValue !== "string") {
+        return;
+    }
+
+    const trimmed = rawValue.trim();
+    if (trimmed === "") {
+        return;
+    }
+
+    for (let i = 0; i < list.length; i++) {
+        if (list[i].toLowerCase() === trimmed.toLowerCase()) {
+            return;
+        }
+    }
+
+    list.push(trimmed);
+}
+
+
+/**
+ * Removes a value from a working array, ignores cases
+ * Does not write to localStorage
+ * @param {string[]} list target array
+ * @param {string} valueToRemove value to delete from the list
+ */
+function removeValueFromList(list, valueToRemove) {
+    const target = valueToRemove.toLowerCase();
+    for (let i = list.length - 1; i >= 0; i--) {
+        if (list[i].toLowerCase() === target) {
+            list.splice(i, 1);
+        }
+    }
+}
+
+
+/**
+ * Merges all sites and work items from the current report into the working arrays
+ * and persists both arrays to localStorage.
+ */
+function saveHistoryToStorage() {
+    for (let i = 0; i < sitesList.length; i++) {
+        addUniqueValue(savedSites, sitesList[i].address);
+
+        for (let j = 0; j < sitesList[i].workDone.length; j++) {
+            addUniqueValue(savedWorkItems, sitesList[i].workDone[j]);
+        }
+    }
+
+    localStorage.setItem(SAVED_SITES_KEY, JSON.stringify(savedSites));
+    localStorage.setItem(SAVED_WORK_KEY, JSON.stringify(savedWorkItems));
+}
+
+
+/**
+ * Hides the site suggestions dropdown and all work suggestion dropdowns
+ */
+function hideAllDropdowns() {
+    siteSuggestionsList.hidden = true;
+    const workDropdowns = sitesListContainer.querySelectorAll(".suggestions-dropdown");
+    for (let i = 0; i < workDropdowns.length; i++) {
+        workDropdowns[i].hidden = true;
+    }
+}
+
+/**
+ * Normalizes a string for flexible matching by turning to lower case it and stripping
+ * all whitespace and punctuation characters
+ * @param {string} value Raw string to normalize
+ * @returns {string} Lowercase alphanumeric string without spaces or punctuation
+ */
+function normalizeForSearch(value) {
+    if (!value || typeof value !== "string") {
+        return "";
+    }
+
+    return value.toLowerCase().replace(/[\s\p{P}\p{S}]+/gu, "");
+}
+
+/**
+ * Renders filtered autocomplete suggestions into a dropdown list.
+ * Each row supports selecting the value or removing it via the cross button.
+ * @param {HTMLUListElement} dropdownElement Target <ul> element
+ * @param {string[]} sourceList Working list of saved values
+ * @param {string} query Current input text to filter by
+ * @param {string} suggestionType Either "site" or "work"
+ * @param {number|null} siteIndex Site index when rendering a work dropdown
+ */
+function renderSuggestionsDropdown(dropdownElement, sourceList, query, suggestionType, siteIndex = null) {
+    if (!dropdownElement) {
+        return;
+    }
+
+    const normalizedQuery = normalizeForSearch(query);
+    const matches = [];
+
+    for (let i = 0; i < sourceList.length; i++) {
+        if (
+            normalizedQuery === "" ||
+            normalizeForSearch(sourceList[i]).includes(normalizedQuery)
+        ) {
+            matches.push(sourceList[i]);
+        }
+    }
+
+    dropdownElement.replaceChildren();
+
+    if (matches.length === 0) {
+        dropdownElement.hidden = true;
+        return;
+    }
+
+    for (let i = 0; i < matches.length; i++) {
+        const value = matches[i];
+        const item = createElement("li");
+
+        const textSpan = createElement("span", "suggestion-text", value);
+        textSpan.setAttribute("data-action", "select-suggestion");
+        textSpan.setAttribute("data-type", suggestionType);
+        textSpan.setAttribute("data-value", value);
+        if (siteIndex !== null) {
+            textSpan.setAttribute("data-site-index", siteIndex);
+        }
+
+        const removeButton = createElement("button", "remove-btn small", "\u00D7");
+        removeButton.type = "button";
+        removeButton.setAttribute("data-action", "delete-suggestion");
+        removeButton.setAttribute("data-type", suggestionType);
+        removeButton.setAttribute("data-value", value);
+        removeButton.setAttribute(
+            "aria-label",
+            getTranslation(suggestionType === "site" ? "removeSavedSiteAria" : "removeSavedWorkAria") + ": " + value
+        );
+        if (siteIndex !== null) {
+            removeButton.setAttribute("data-site-index", siteIndex);
+        }
+
+        item.appendChild(textSpan);
+        item.appendChild(removeButton);
+        dropdownElement.appendChild(item);
+    }
+
+    dropdownElement.hidden = false;
+}
+
+
+/**
+ * Adds a new site to sitesList and moves focus to that site's work-done input
+ * If the site already exists, jumps focus to the existing site instead of duplicating it
+ * @param {string} rawSiteValue Value entered in the site input field
  */
 function addSite(rawSiteValue) {
     const address = (typeof rawSiteValue === "string" ? rawSiteValue : siteAddressField.value).trim();
 
     if (address === "") {
-        showFormError("Enter a site address.");
+        showFormError("errorEmptySite");
         siteAddressField.focus();
         return;
     }
@@ -402,8 +736,8 @@ function addSite(rawSiteValue) {
 
 
 /**
- - Removes a site at the given index from sitesList.
- - @param {number} siteIndex - Index of the site to remove
+ * Removes a site at the given index from sitesList
+ * @param {number} siteIndex index of the site to remove
  */
 function removeSite(siteIndex) {
     sitesList.splice(siteIndex, 1);
@@ -413,10 +747,10 @@ function removeSite(siteIndex) {
 
 
 /**
- - Adds the draft work text inside a site card into that site's workDone array.
- - If the work item already exists on the same site (case-insensitive),
- - consumes the input without adding a duplicate or showing an error.
- - @param {number} siteIndex - Index of the site receiving the work item
+ * Adds the draft work text inside a site card into that site's workDone array.
+ * If the work item already exists on the same site, ignores cases
+ * consumes the input without adding a duplicate
+ * @param {number} siteIndex Index of the site receiving the work item
  */
 function addWorkItem(siteIndex) {
     const site = sitesList[siteIndex];
@@ -443,9 +777,9 @@ function addWorkItem(siteIndex) {
 
 
 /**
- - Removes a specific work item from a site.
- - @param {number} siteIndex - Index of the site
- - @param {number} workIndex - Index of the work item to remove
+ * Removes a specific work item from a site.
+ * @param {number} siteIndex Index of the site
+ * @param {number} workIndex Index of the work item to remove
  */
 function removeWorkItem(siteIndex, workIndex) {
     sitesList[siteIndex].workDone.splice(workIndex, 1);
@@ -455,13 +789,43 @@ function removeWorkItem(siteIndex, workIndex) {
 
 
 /**
- - Checks whether a weekly hours value is valid:
- - - non-empty string
- - - non-negative number
- - - at most two decimal places
- - - no more than 168 hours in a week
- - @param {string} hoursString - Raw value from the hours input field
- - @returns {boolean} True if valid, false otherwise
+ * Returns true if the two-week period covering the given date has already ended
+ * (Example, its Sunday end date is today or earlier).
+ * @param {Date} selectedDate Date object representing the user's selected date
+ * @returns {boolean} True if period end date is not in the future
+ */
+function isPeriodEnded(selectedDate) {
+    if (!selectedDate) {
+        return false;
+    }
+
+    const offsetFromMonday = (selectedDate.getDay() + 6) % 7;
+    const periodMonday = new Date(
+        selectedDate.getFullYear(),
+        selectedDate.getMonth(),
+        selectedDate.getDate() - offsetFromMonday
+    );
+    const periodSunday = new Date(
+        periodMonday.getFullYear(),
+        periodMonday.getMonth(),
+        periodMonday.getDate() + 13
+    );
+
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    periodSunday.setHours(0, 0, 0, 0);
+
+    return periodSunday <= today;
+}
+
+/**
+ * Checks whether a weekly hours value is valid:
+ *      non-empty string
+ *      non-negative number
+ *      at most two decimal places
+ *      no more than 168 hours in a week
+ * @param {string} hoursString  Raw value from the hours input field
+ * @returns {boolean} True if valid, false otherwise
  */
 function isWeeklyHoursValid(hoursString) {
     if (!hoursString || typeof hoursString !== "string") {
@@ -484,8 +848,8 @@ function isWeeklyHoursValid(hoursString) {
 
 
 /**
- - Returns true if all required fields in the report form are filled in.
- - @returns {boolean} True if date, at least one site with work, and both hours fields are filled
+ * Returns true if all required fields in the report form are filled in.
+ * @returns {boolean} True if date, at least one site with work, and both hours fields are filled
  */
 function isFormFilled() {
     if (!parseIsoDate(reportStartDateField.value)) {
@@ -511,54 +875,66 @@ function isFormFilled() {
 
 
 /**
- - Builds the JSON object matching IncomingReportDataDto on the server:
- - - sites: [{ site_address, work_done }]
- - - period_start_date: "YYYY-MM-DD"
- - - first_week_hours: number
- - - second_week_hours: number
- - @returns {Object} Report data ready to be serialized as JSON
+ * Builds the JSON object matching IncomingReportDataDto on the server:
+ *      sites: [{ site_address, work_done }]
+ *      period_start_date: "YYYY-MM-DD"
+ *      first_week_hours: number
+ *      second_week_hours: number
+ * @returns {Object} Report data ready to be serialized as JSON
  */
 function getReportData() {
     const formattedSites = [];
 
     for (let i = 0; i < sitesList.length; i++) {
+        const cleanedWork = [];
+        for (let j = 0; j < sitesList[i].workDone.length; j++) {
+            cleanedWork.push(sitesList[i].workDone[j].trim());
+        }
+
         formattedSites.push({
-            "site_address": sitesList[i].address,
-            "work_done": sitesList[i].workDone.slice()
+            "site_address": sitesList[i].address.trim(),
+            "work_done": cleanedWork
         });
     }
 
     return {
         "sites": formattedSites,
-        "period_start_date": reportStartDateField.value,
-        "first_week_hours": parseFloat(weekOneHoursField.value),
-        "second_week_hours": parseFloat(weekTwoHoursField.value)
+        "period_start_date": reportStartDateField.value.trim(),
+        "first_week_hours": parseFloat(weekOneHoursField.value.trim()),
+        "second_week_hours": parseFloat(weekTwoHoursField.value.trim())
     };
 }
 
 
 /**
- - Validates all report fields. If valid, builds and logs the report JSON payload.
+ * Validates all report fields. If valid, builds the report JSON object
  */
 function generateReport() {
     attemptedGenerate = true;
     renderSites();
 
-    if (!parseIsoDate(reportStartDateField.value)) {
+    const selectedDate = parseIsoDate(reportStartDateField.value);
+    if (!selectedDate) {
         reportStartDateField.focus();
-        showFormError("Pick a date for the report period.");
+        showFormError("errorInvalidDate");
+        return;
+    }
+
+    if (!isPeriodEnded(selectedDate)) {
+        reportStartDateField.focus();
+        showFormError("errorPeriodNotEnded");
         return;
     }
 
     if (sitesList.length === 0) {
         siteAddressField.focus();
-        showFormError("Add at least one site.");
+        showFormError("errorNoSites");
         return;
     }
 
     for (let i = 0; i < sitesList.length; i++) {
         if (sitesList[i].workDone.length === 0) {
-            showFormError("Every site needs at least one work item.");
+            showFormError("errorSiteNeedsWork");
             renderSites(i);
             return;
         }
@@ -566,22 +942,28 @@ function generateReport() {
 
     if (!isWeeklyHoursValid(weekOneHoursField.value)) {
         weekOneHoursField.focus();
-        showFormError("Enter valid Week 1 hours (0 to 168, up to 2 decimal places).");
+        showFormError("errorInvalidWeekOneHours");
         return;
     }
 
     if (!isWeeklyHoursValid(weekTwoHoursField.value)) {
         weekTwoHoursField.focus();
-        showFormError("Enter valid Week 2 hours (0 to 168, up to 2 decimal places).");
+        showFormError("errorInvalidWeekTwoHours");
         return;
     }
 
     if (!isFormFilled()) {
-        showFormError("Please fill in all required fields.");
+        showFormError("errorFormIncomplete");
         return;
     }
 
     clearFormMessage();
-    const reportData = getReportData();
-    console.log(reportData);
+    saveHistoryToStorage();
+    const token = localStorage.getItem("token") || "";
+    const payload = {
+        "token": token,
+        "report_data": getReportData()
+    };
+    console.log(payload);
+    showSuccessModal();
 }

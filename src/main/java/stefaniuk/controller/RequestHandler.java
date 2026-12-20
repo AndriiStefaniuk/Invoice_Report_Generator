@@ -27,11 +27,11 @@ public class RequestHandler {
     }
 
     /**
-     * redirects the request to sign up to Service class
+     * redirects the request to initiate sign up and send a verification code to Service class
      * @param userDataJSON String object in JSON format containing UserRegistrationDto object
-     * @return SignInResponseDto object representing the token (generated for the user) and user settings
+     * @return String object representing the temporary pending token for email verification
      */
-    public SignInResponseDto signUp(String userDataJSON){
+    public String signUp(String userDataJSON){
         if(!isValidString(userDataJSON)){
             return null;
         }
@@ -42,21 +42,53 @@ public class RequestHandler {
         } catch (JsonProcessingException e) {
             // TODO: notify client that the JSON format is invalid (HTTP 400)
             throw new RuntimeException(e);
-        } catch(UserAlreadyExistsException e){
-            //TODO notify front end that user already exists
+        } catch (UserAlreadyExistsException e){
+            // TODO: notify front end that user already exists
             throw new RuntimeException(e);
         } catch (IllegalArgumentException e){
-            // TODO notify userData probably contains invalid (probably empty or null) fields
-            throw new RuntimeException(e);
-        } catch (TokenExpiredException e){
-            // TODO suggest to sign in again
+            // TODO: notify userData probably contains invalid (probably empty or null) fields
             throw new RuntimeException(e);
         } catch (Exception e) {
             // TODO: notify client "Server is currently unavailable, please try again later" (HTTP 500)
             throw new RuntimeException(e);
         }
-
     }
+
+
+    /**
+     * redirects the request to verify the confirmation code and finalize user registration to Service class
+     * @param verificationJSON String object in JSON format containing pending_token and code
+     * @return SignInResponseDto object representing the auth token and user settings after successful sign up
+     */
+    public SignInResponseDto verifyEmail(String verificationJSON){
+        if(!isValidString(verificationJSON)){
+            return null;
+        }
+        try {
+            JsonNode rootNode = objectMapper.readTree(verificationJSON);
+            String pendingToken = rootNode.path("pending_token").asText();
+            String code = rootNode.path("code").asText();
+
+            return service.verifyEmailAndSignUp(pendingToken, code);
+
+        } catch (JsonProcessingException e) {
+            // TODO: notify client that the JSON format is invalid (HTTP 400)
+            throw new RuntimeException(e);
+        } catch (UserAlreadyExistsException e){
+            // TODO: notify front end that user already exists (taken during the 5-minute window)
+            throw new RuntimeException(e);
+        } catch (TokenExpiredException e){
+            // TODO: notify client that the pending registration or code expired
+            throw new RuntimeException(e);
+        } catch (IllegalArgumentException e){
+            // TODO: notify client that code is invalid, inputs are missing, or max attempts reached
+            throw new RuntimeException(e);
+        } catch (Exception e) {
+            // TODO: notify client "Server is currently unavailable, please try again later" (HTTP 500)
+            throw new RuntimeException(e);
+        }
+    }
+
 
     /**
      * redirects the request to sign in to Service class

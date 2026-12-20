@@ -497,6 +497,140 @@
       outline-offset: 2px;
     }
 
+    /* Success Modal */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background-color: rgba(11, 42, 74, 0.55);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
+      z-index: 1000;
+    }
+
+    .modal-overlay[hidden] {
+      display: none;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 400px;
+      background-color: var(--bg-color);
+      border: 1px solid var(--border-color);
+      border-radius: 14px;
+      padding: 24px;
+      text-align: center;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.25);
+    }
+
+    .modal-title {
+      margin: 0 0 10px 0;
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--primary-blue);
+    }
+
+    .modal-text {
+      margin: 0 0 22px 0;
+      font-size: 14px;
+      line-height: 1.5;
+      color: var(--text-muted);
+    }
+
+    .modal-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .modal-btn {
+      width: 100%;
+      padding: 13px 16px;
+      border-radius: 28px;
+      font-size: 13px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      cursor: pointer;
+      transition: background-color 0.2s ease, border-color 0.2s ease;
+    }
+
+    .modal-btn.primary {
+      background-color: var(--btn-action-bg);
+      color: var(--btn-action-text);
+      border: 1px solid var(--btn-action-border);
+    }
+
+    .modal-btn.primary:hover {
+      background-color: var(--btn-action-hover-bg);
+      border-color: var(--primary-blue);
+    }
+
+    .modal-btn.secondary {
+      background-color: transparent;
+      color: var(--primary-blue);
+      border: 1px solid var(--border-color);
+    }
+
+    .modal-btn.secondary:hover {
+      border-color: var(--primary-blue);
+      background-color: var(--accent-pill);
+    }
+
+    /* Saved Suggestions Dropdown */
+    .autocomplete-wrapper {
+      position: relative;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .suggestions-dropdown {
+      position: absolute;
+      top: calc(100% + 6px);
+      left: 0;
+      right: 0;
+      margin: 0;
+      padding: 4px 0;
+      list-style: none;
+      background-color: var(--bg-color);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
+      max-height: 200px;
+      overflow-y: auto;
+      z-index: 50;
+    }
+
+    .suggestions-dropdown[hidden] {
+      display: none;
+    }
+
+    .suggestions-dropdown li {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 8px 4px 12px;
+      font-size: 14px;
+      cursor: pointer;
+      border-bottom: 1px solid var(--border-light);
+    }
+
+    .suggestions-dropdown li:last-child {
+      border-bottom: none;
+    }
+
+    .suggestions-dropdown li:hover {
+      background-color: var(--accent-pill);
+    }
+
+    .suggestion-text {
+      flex: 1;
+      min-width: 0;
+      overflow-wrap: anywhere;
+      padding: 4px 0;
+    }
+
     @media (max-width: 480px) {
       .top-nav {
         padding: 14px 16px;
@@ -594,7 +728,10 @@
       <fieldset class="custom-fieldset">
         <legend data-translate="legendSiteAddress">New Site Address</legend>
         <div class="input-row">
-          <input type="text" id="siteAddressInput" autocomplete="off" data-translate-placeholder="siteAddressPlaceholder" placeholder="Enter a site address...">
+          <div class="autocomplete-wrapper">
+            <input type="text" id="siteAddressInput" autocomplete="off" data-translate-placeholder="siteAddressPlaceholder" placeholder="Enter a site address...">
+            <ul class="suggestions-dropdown" id="siteSuggestions" hidden></ul>
+          </div>
           <button type="button" class="btn-add" id="btnAddSite" data-translate="btnAddSite">ADD SITE</button>
         </div>
       </fieldset>
@@ -629,6 +766,17 @@
     <button type="button" class="btn-generate" id="generateReportButton" data-translate="btnGenerate">GENERATE EXCEL REPORT</button>
 
   </main>
+</div>
+
+<div id="reportSavedPopup" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="successModalTitle" hidden>
+  <div class="modal-card">
+    <h2 id="successModalTitle" class="modal-title" data-translate="successModalTitle">Report Saved</h2>
+    <p class="modal-text" data-translate="successModalText">Your report has been added and can be viewed in the Report History tab.</p>
+    <div class="modal-actions">
+      <button type="button" id="btnGoToMain" class="modal-btn primary" data-translate="btnGoToMain">Go to Main Page</button>
+      <button type="button" id="btnAddAnotherReport" class="modal-btn secondary" data-translate="btnAddAnotherReport">Add Another Report</button>
+    </div>
+  </div>
 </div>
 
 <script type="module" src="../JavaScript/reports/create-report-theme-language.js"></script>
