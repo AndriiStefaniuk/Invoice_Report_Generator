@@ -15,8 +15,6 @@ import java.util.UUID;
 public class TokenTableManager {
 
     private Connection connection;
-    private final String alphaNumericCharacters = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
-    private final int tokenLength = 32;
 
 
     public TokenTableManager(Connection connection) {
@@ -26,6 +24,8 @@ public class TokenTableManager {
 
     /**
      * creates a new row in tokens table
+     Precondition: token is non-null, 32 characters long, and alphanumeric
+     *     (validated via FieldValidator#getValidOrNullToken())
      * @param token  String object representing random set of alphaNumeric Characters related to specific user (encrypted userId)
      * @param userId int object representing user identifier in database, not encrypted
      *
@@ -33,9 +33,9 @@ public class TokenTableManager {
     public void insertToken(String token, int userId) {
         checkConnectionValidity("insertToken");
 
-        if (!isTokenValid(token) || userId <= 0) {
+        if (userId <= 0) {
             throw new IllegalArgumentException("TokenTableManager -> insertToken(): invalid arguments: \n"
-                    + "  - token: " + token + "  userID:" + userId);
+                    + "userID: " + userId);
         }
 
         String sql = "INSERT INTO tokens (token, user_id) VALUES (?, ?)";
@@ -55,11 +55,10 @@ public class TokenTableManager {
     /**
      * converts token to userId.
      * searches the userId in tokens table based on token passed in as an argument
+     * Precondition: token is non-null, 32 characters long, and alphanumeric
+     *     (validated via FieldValidator#getValidOrNullToken())
      *
-     * @param token String object token given by client MUST BE:
-     *              - 32 characters long
-     *              - contain only English upper and lower case letters and numbers
-     *              - not expired
+     * @param token String object token given by client related to the user
      * @return int object representing the userId (user identifier in database)
      * or returns -1 if no match found in database
      * @throws IllegalStateException if token is expired
@@ -67,9 +66,6 @@ public class TokenTableManager {
     public int getUserId(String token) {
         checkConnectionValidity("getUserId");
 
-        if (!isTokenValid(token)) {
-            return -1;
-        }
         if(isTokenExpired(token)){
             throw new IllegalStateException("TokenTableManager -> getUserId(): token expired. ask user to sign in again");
         }
@@ -109,47 +105,15 @@ public class TokenTableManager {
         }
     }
 
-
-    /**
-     * Generates a  random alphanumeric string 32 characters long
-     */
-    public String generateToken() {
-        // generates a 32-character unique string (letters and numbers)
-        return UUID.randomUUID().toString().replace("-", "");
-    }
-
-
-    /**
-     * Checks whether token meets the following requirements:
-     * - 32 characters long
-     * - contain only English upper and lower case letters and numbers
-     *
-     * @param token String object representing the token given by client
-     * @return true if token is valid
-     */
-    private boolean isTokenValid(String token) {
-        if (token == null || token.length() != tokenLength) {
-            return false;
-        }
-
-        for (char c : token.toCharArray()) {
-            if (!alphaNumericCharacters.contains(String.valueOf(c))) {
-                return false;
-            }
-        }
-        return true;
-    }
-
     /**
      * checks if the token is expired
+     * Precondition: token is non-null, 32 characters long, and alphanumeric
+     *    (validated via FieldValidator#getValidOrNullToken())
      * @param token String object representing the token given by client
      * @return true if token is expired
      */
     private boolean isTokenExpired(String token){
         checkConnectionValidity("isTokenExpired");
-        if(!isTokenValid(token)){
-            return true;
-        }
 
         String sql = "SELECT expires_at FROM tokens WHERE token = ?";
         try (PreparedStatement preparedStatement = connection.prepareStatement(sql)){

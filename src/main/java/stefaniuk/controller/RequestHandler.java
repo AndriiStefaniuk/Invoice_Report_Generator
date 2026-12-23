@@ -63,18 +63,27 @@ public class RequestHandler {
 
 
     /**
-     * redirects the request to verify the confirmation code and finalize user registration to Service class
-     * @param verificationJSON String object in JSON format containing pending_token and code
+x     * @param verificationJSON String object in JSON format containing pending_token and code
      * @return SignInResponseDto object representing the auth token and user settings after successful sign up
      */
     public SignInResponseDto verifyEmail(String verificationJSON){
-        if(!isValidString(verificationJSON)){
+        if (!isValidString(verificationJSON)) {
             return null;
         }
         try {
             JsonNode rootNode = objectMapper.readTree(verificationJSON);
-            String pendingToken = rootNode.path("pending_token").asText();
-            String code = rootNode.path("code").asText();
+            if (!rootNode.hasNonNull("pending_token") || !rootNode.hasNonNull("code")) {
+                return null;
+            }
+
+            JsonNode tokenNode = rootNode.get("pending_token");
+            JsonNode codeNode = rootNode.get("code");
+            if (!tokenNode.isTextual() || !codeNode.isTextual()) {
+                return null;
+            }
+
+            String pendingToken = tokenNode.asText();
+            String code = codeNode.asText();
 
             return service.verifyEmailAndSignUp(pendingToken, code);
 
@@ -146,7 +155,7 @@ public class RequestHandler {
         String token;
         UserRegistrationDto updatedUserData;
 
-        // extract the token and the UserRegistrationDto objects
+        // get the token and the UserRegistrationDto objects
         try {
             JsonNode rootNode = objectMapper.readTree(updatedUserDataJSON);
             token = rootNode.path("token").asText();

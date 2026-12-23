@@ -5,6 +5,8 @@ import stefaniuk.data.SiteWorkDto;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.util.CellRangeAddress;
+import org.apache.poi.ss.usermodel.CellStyle;
+import org.apache.poi.ss.usermodel.HorizontalAlignment;
 import org.apache.poi.xssf.usermodel.XSSFSheet;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 
@@ -26,6 +28,10 @@ public class ExcelFileWriter {
     private XSSFWorkbook workbook;
     private XSSFSheet sheet;
     private ReportDataProvider dataProvider;
+    // approximate number of characters that fit in merged description columns (5..8) before overflowing
+    private static final int MAX_WORK_LINE_LENGTH = 46;
+    private static final String SITE_INDENT = "    ";
+    private static final String WORK_INDENT = "        - ";
 
     public ExcelFileWriter(ReportDataProvider dataProvider){
         this.dataProvider = dataProvider;
@@ -33,7 +39,7 @@ public class ExcelFileWriter {
 
     // since each site address has to be on a separate line, rows on target cells move down as i add rows
     // this variable helps to track by how many rows the target cell went down
-    private byte insertedRowsCount = 0;
+    private int insertedRowsCount = 0;
 
     public File getReportFile(){
         initializeWorkbook();
@@ -208,22 +214,35 @@ public class ExcelFileWriter {
 
 
 
-
     /**
-     * fills in site addresses only. if there are more than two addresses,
-     * creates new rows and pushes rows # 16 or more down
+     * fills in site addresses and work done.
+     * if there are more than 3 lines, creates new rows and pushes subsequent rows down.
+     * wraps long work descriptions onto new dashed lines, and expands column width for long addresses.
      */
     private void writeSiteAddresses() {
         List<SiteWorkDto> sites = dataProvider.getSites();
+        if (sites.isEmpty()) {
+            return;
+        }
 
-        List<String> lines = new java.util.ArrayList<>();
+        List<String> lines = new ArrayList<>();
+        int maxAddressLength = 0;
+
+        // put the label on its own line so every site address aligns identically
+        lines.add("Sites worked:");
+
         for (int i = 0; i < sites.size(); i++) {
             SiteWorkDto site = sites.get(i);
-            String prefix = (i == 0) ? "The site(s): " : "    ";
-            lines.add(prefix + site.getSiteAddress());
+            String rawAddress = (site.getSiteAddress() == null) ? "" : site.getSiteAddress().trim();
+            String addressLine = SITE_INDENT + rawAddress;
+            lines.add(addressLine);
+
+            if (addressLine.length() > maxAddressLength) {
+                maxAddressLength = addressLine.length();
+            }
 
             if (site.getWorkDone() != null && !site.getWorkDone().isEmpty()) {
-                lines.add("      - " + String.join(", ", site.getWorkDone()));
+                lines.addAll(wrapWorkDoneLines(site.getWorkDone()));
             }
         }
 
@@ -232,19 +251,88 @@ public class ExcelFileWriter {
         }
 
         // template has 3 blank rows available below the date (rows 16, 17, 18)
-        //  insert extra rows only if there is more than 3 lines
+        // insert extra rows only if there is more than 3 lines
         int availableRows = 3;
         int additionalRows = lines.size() - availableRows;
         if (additionalRows > 0) {
-            insertedRowsCount = (byte) additionalRows;
+            insertedRowsCount = additionalRows;
             createSiteAddressesRows(insertedRowsCount);
         }
 
         int startRowIndex = 16;
         byte columnIndex = 5;
+
         for (int i = 0; i < lines.size(); i++) {
-            writeToCell(startRowIndex + i, columnIndex, lines.get(i));
+            int rowIndex = startRowIndex + i;
+            writeToCell(rowIndex, columnIndex, lines.get(i));
+
+            // clone each cell's own style to preserve original row borders while forcing LEFT alignment
+            Row row = sheet.getRow(rowIndex);
+            Cell cell = row.getCell(columnIndex);
+            if (cell != null && cell.getCellStyle() != null) {
+                CellStyle rowStyle = workbook.createCellStyle();
+                rowStyle.cloneStyleFrom(cell.getCellStyle());
+                rowStyle.setAlignment(HorizontalAlignment.LEFT);
+                cell.setCellStyle(rowStyle);
+            }
         }
+
+        // expand merged description area if any site address is too long to fit
+        expandColumnForAddress(maxAddressLength);
+    }
+
+    /**
+     * Breaks work done items into multiple dashed lines if they exceed MAX_WORK_LINE_LENGTH.
+     *
+     * @param workItems list of tasks performed at a site
+     * @return list of formatted, wrapped lines starting with WORK_INDENT
+     */
+    private List<String> wrapWorkDoneLines(List<String> workItems) {
+        List<String> wrappedLines = new ArrayList<>();
+        StringBuilder currentLine = new StringBuilder(WORK_INDENT);
+
+        for (int i = 0; i < workItems.size(); i++) {
+            String task = workItems.get(i).trim();
+            if (task.isEmpty()) {
+                continue;
+            }
+
+            boolean isFirstOnLine = (currentLine.length() == WORK_INDENT.length());
+            String candidate = isFirstOnLine ? task : ", " + task;
+
+            // if adding this task overflows and the line already has content, push it to a new dashed line
+            if (!isFirstOnLine && currentLine.length() + candidate.length() > MAX_WORK_LINE_LENGTH) {
+                wrappedLines.add(currentLine.toString());
+                currentLine = new StringBuilder(WORK_INDENT).append(task);
+            } else {
+                currentLine.append(candidate);
+            }
+        }
+
+        if (currentLine.length() > WORK_INDENT.length()) {
+            wrappedLines.add(currentLine.toString());
+        }
+
+        return wrappedLines;
+    }
+
+
+    /**
+     * Expands the last column of the merged description range (column 8)
+     * if the longest address line exceeds MAX_WORK_LINE_LENGTH.
+     *
+     * @param maxAddressLength character length of the longest address line
+     */
+    private void expandColumnForAddress(int maxAddressLength) {
+        if (maxAddressLength <= MAX_WORK_LINE_LENGTH) {
+            return;
+        }
+        int extraChars = maxAddressLength - MAX_WORK_LINE_LENGTH;
+        int targetCol = 8; // last column of merged region (5..8)
+        int currentWidth = sheet.getColumnWidth(targetCol);
+        // POI column width unit is 1/256th of a character width; add 2 chars of padding
+        int newWidth = currentWidth + ((extraChars + 2) * 256);
+        sheet.setColumnWidth(targetCol, Math.min(newWidth, 255 * 256));
     }
 
 
@@ -252,9 +340,9 @@ public class ExcelFileWriter {
      * Creates extra rows for additional site addresses starting at row index 16.
      * Shifts all rows once as a block to avoid referencing newly created blank rows.
      *
-     * @param rowsToInsert byte object representing number of rows to add
+     * @param rowsToInsert int object representing number of rows to add
      */
-    private void createSiteAddressesRows(byte rowsToInsert) {
+    private void createSiteAddressesRows(int rowsToInsert) {
         if (rowsToInsert <= 0) {
             return;
         }

@@ -1,4 +1,4 @@
-package stefaniuk.email;
+package stefaniuk.security;
 
 import java.security.SecureRandom;
 

@@ -5,6 +5,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 
 /**
  * container class representing user data when creating new account
+ * Does not contain any optional or static fields (matters for InputValidator)
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class UserRegistrationDto {
@@ -34,9 +35,6 @@ public class UserRegistrationDto {
     @JsonProperty("hourly_rate")
     private double hourlyRate;
 
-    /**
-     * only for testing purposes, DON'T USE in actual coding
-     */
     public UserRegistrationDto(String userName, String password, String phoneNumber,  String fullName, String homeAddress, String hstNumber, double hourlyRate) {
         this.userName = userName;
         this.password = password;

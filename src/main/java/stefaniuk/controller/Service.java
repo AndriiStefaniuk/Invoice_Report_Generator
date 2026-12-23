@@ -6,7 +6,7 @@ import stefaniuk.database.TokenTableManager;
 import stefaniuk.database.UserTableManager;
 import stefaniuk.database.PendingRegistrationsTableManager;
 import stefaniuk.email.EmailSender;
-import stefaniuk.email.VerificationCodeGenerator;
+import stefaniuk.security.VerificationCodeGenerator;
 import stefaniuk.excel.ExcelFileWriter;
 import stefaniuk.excel.ReportDataProvider;
 import stefaniuk.exceptions.ReportOverlapException;
@@ -16,6 +16,8 @@ import stefaniuk.exceptions.UserNotFoundException;
 import stefaniuk.exceptions.InvalidVerificationCodeException;
 import stefaniuk.exceptions.ReportNotFoundException;
 import stefaniuk.exceptions.VerificationAttemptsExceededException;
+import stefaniuk.security.TokenGenerator;
+import stefaniuk.validation.InputValidator;
 
 
 import java.time.LocalDate;
@@ -33,8 +35,8 @@ public class Service {
     private PendingRegistrationsTableManager pendingRegistrationsTableManager;
     private VerificationCodeGenerator verificationCodeGenerator;
     private EmailSender emailSender;
-    private ExcelFileWriter fileWriter;
-    private ReportDataProvider dataProvider;
+    private TokenGenerator tokenGenerator;
+    private InputValidator inputValidator;
 
 
     public Service(UserTableManager userTableManager,
@@ -42,13 +44,16 @@ public class Service {
                    ReportEntryTableManager reportEntryTableManager,
                    PendingRegistrationsTableManager pendingRegistrationsTableManager,
                    VerificationCodeGenerator verificationCodeGenerator,
-                   EmailSender emailSender) {
+                   EmailSender emailSender, TokenGenerator tokenGenerator,
+                   InputValidator inputValidator) {
         this.userTableManager = userTableManager;
         this.tokenTableManager = tokenTableManager;
         this.reportEntryTableManager = reportEntryTableManager;
         this.pendingRegistrationsTableManager = pendingRegistrationsTableManager;
         this.verificationCodeGenerator = verificationCodeGenerator;
         this.emailSender = emailSender;
+        this.tokenGenerator = tokenGenerator;
+        this.inputValidator = inputValidator;
     }
 
 
@@ -60,18 +65,19 @@ public class Service {
      * @throws IllegalArgumentException if userData (passed as an argument) contains invalid username or password
      */
     public String signUp(UserRegistrationDto userData){
-        if (userData == null) {
-            throw new IllegalArgumentException("Service -> signUp(): userData can't be null");
+        UserRegistrationDto cleanedUserData = inputValidator.validateAndNormalizeSignUpData(userData);
+        if (cleanedUserData == null) {
+            throw new IllegalArgumentException("Service -> signUp(): userData is null or contains invalid fields");
         }
-        if (userTableManager.doesUserExist(userData)){
+        if (userTableManager.doesUserExist(cleanedUserData)) {
             throw new UserAlreadyExistsException("Service -> signUp(): user already exists");
         }
 
-        String pendingToken = pendingRegistrationsTableManager.generatePendingToken();
+        String pendingToken = tokenGenerator.generateToken();
         String verificationCode = verificationCodeGenerator.generateConfirmationCode();
 
-        pendingRegistrationsTableManager.insertPendingRegistration(pendingToken, userData, verificationCode);
-        emailSender.sendConfirmationEmail(userData.getUserName(), verificationCode);
+        pendingRegistrationsTableManager.insertPendingRegistration(pendingToken, cleanedUserData, verificationCode);
+        emailSender.sendConfirmationEmail(cleanedUserData.getUserName(), verificationCode);
 
         return pendingToken;
     }
@@ -89,30 +95,30 @@ public class Service {
      * @throws IllegalArgumentException if inputs are invalid or pending registration is not found
      */
     public SignInResponseDto verifyEmailAndSignUp(String pendingToken, String code){
-        if (pendingToken == null || pendingToken.isBlank() || code == null || code.isBlank()) {
+        String validToken = inputValidator.getValidOrNullToken(pendingToken);
+        String validCode = inputValidator.getValidOrNullVerificationCode(code);
+        if (validToken == null || validCode == null) {
             throw new IllegalArgumentException("Service -> verifyEmailAndSignUp(): invalid inputs");
         }
 
-        UserRegistrationDto pendingUserData = pendingRegistrationsTableManager.getPendingUserData(pendingToken);
+        UserRegistrationDto pendingUserData = pendingRegistrationsTableManager.getPendingUserData(validToken);
         if (pendingUserData == null) {
             throw new IllegalArgumentException("Service -> verifyEmailAndSignUp(): pending registration not found");
         }
 
-        if (pendingRegistrationsTableManager.isPendingExpired(pendingToken)) {
-            pendingRegistrationsTableManager.deletePendingRegistration(pendingToken);
+        if (pendingRegistrationsTableManager.isPendingExpired(validToken)) {
+            pendingRegistrationsTableManager.deletePendingRegistration(validToken);
             throw new TokenExpiredException("Service -> verifyEmailAndSignUp(): verification code expired");
         }
 
-        int attemptsLeft = pendingRegistrationsTableManager.getAttemptsLeft(pendingToken);
+        int attemptsLeft = pendingRegistrationsTableManager.getAttemptsLeft(validToken);
         if (attemptsLeft <= 0) {
             throw new VerificationAttemptsExceededException("Service -> verifyEmailAndSignUp(): no verification attempts left");
         }
 
-        String storedCode = pendingRegistrationsTableManager.getVerificationCode(pendingToken);
-        String normalizedInputCode = code.trim().toUpperCase();
-
-        if (storedCode == null || !storedCode.equals(normalizedInputCode)) {
-            int remaining = pendingRegistrationsTableManager.decrementAttemptsLeft(pendingToken);
+        String storedCode = pendingRegistrationsTableManager.getVerificationCode(validToken);
+        if (storedCode == null || !storedCode.equals(validCode)) {
+            int remaining = pendingRegistrationsTableManager.decrementAttemptsLeft(validToken);
             if (remaining <= 0) {
                 throw new VerificationAttemptsExceededException("Service -> verifyEmailAndSignUp(): invalid code, account verification is now blocked");
             }
@@ -121,13 +127,13 @@ public class Service {
 
         // re-check in case someone else registered the same username/email during the 5-minute window
         if (userTableManager.doesUserExist(pendingUserData)) {
-            pendingRegistrationsTableManager.deletePendingRegistration(pendingToken);
+            pendingRegistrationsTableManager.deletePendingRegistration(validToken);
             throw new UserAlreadyExistsException("Service -> verifyEmailAndSignUp(): user already exists");
         }
 
         // create entry in database containing user settings and remove the pending record
         userTableManager.signUp(pendingUserData);
-        pendingRegistrationsTableManager.deletePendingRegistration(pendingToken);
+        pendingRegistrationsTableManager.deletePendingRegistration(validToken);
 
         // signIn generates the token for user and returns the response DTO
         return this.signIn(new SignInDto(pendingUserData.getUserName(), pendingUserData.getPassword()));
@@ -143,13 +149,14 @@ public class Service {
      * @throws UserNotFoundException if no user found in database
      */
     public SignInResponseDto signIn(SignInDto signInData){
-        if(signInData == null){
-            throw new IllegalArgumentException("Main -> sighIn(): signInData (passed as argument) is null");
+        SignInDto cleanedSignInData = inputValidator.validateAndNormalizeSignInData(signInData);
+        if (cleanedSignInData == null) {
+            throw new IllegalArgumentException("Service -> signIn(): invalid username or password format");
         }
 
-        int userId = userTableManager.getIDbyNameAndPassword(signInData);
-        if(userId <= 0){
-            throw new IllegalArgumentException("Main -> sighIn(): invalid username or password (no such match found in the database)");
+        int userId = userTableManager.getIDbyNameAndPassword(cleanedSignInData);
+        if (userId <= 0) {
+            throw new IllegalArgumentException("Service -> signIn(): invalid username or password (no such match found in the database)");
         }
 
         UserSettingsResponseDto userSettings = userTableManager.fetchUserSettingsDto(userId);
@@ -158,7 +165,7 @@ public class Service {
         }
 
         // assign the token to user and store it in table
-        String token = tokenTableManager.generateToken();
+        String token = tokenGenerator.generateToken();
         tokenTableManager.insertToken(token, userId);
 
         return new SignInResponseDto(userSettings, token);
@@ -174,17 +181,19 @@ public class Service {
      * @throws IllegalArgumentException indicating failure to update settings (invalid updated user data)
      */
     public UserSettingsResponseDto updateUserSettings(String token, UserRegistrationDto userData){
-        if (userData == null || token == null || token.isBlank()) {
+        String validToken = inputValidator.getValidOrNullToken(token);
+        UserRegistrationDto cleanedUserData = inputValidator.validateAndNormalizeSignUpData(userData);
+        if (validToken == null || cleanedUserData == null) {
             throw new IllegalArgumentException("Service -> updateUserSettings(): invalid inputs");
         }
 
-        int userId = getIdByToken(token);
-        if(userId <= 0){
+        int userId = getIdByToken(validToken);
+        if (userId <= 0) {
             throw new TokenExpiredException("Service -> updateUserSettings(): invalid token");
         }
-        userTableManager.updateUserSettings(userId, userData);
+        userTableManager.updateUserSettings(userId, cleanedUserData);
 
-        return this.getUserSettings(token);
+        return this.getUserSettings(validToken);
     }
 
 
@@ -198,23 +207,27 @@ public class Service {
      * @throws ReportOverlapException if chosen period overlaps with existing reports
      */
     public void saveReport(String token, IncomingReportDataDto reportData){
-        if (reportData == null || token == null || token.isBlank()) {
+        String validToken = inputValidator.getValidOrNullToken(token);
+        IncomingReportDataDto cleanedReportData = inputValidator.validateAndNormalizeReportData(reportData);
+        if (validToken == null || cleanedReportData == null) {
             throw new IllegalArgumentException("Service -> saveReport(): invalid inputs");
         }
 
-        int userId = getIdByToken(token);
-        if(userId <= 0){
+        int userId = getIdByToken(validToken);
+        if (userId <= 0) {
             // token might be expired, suggest sign in again
             throw new TokenExpiredException("Service -> saveReport(): invalid token");
         }
 
         UserSettings settings = userTableManager.fetchUserSettings(userId);
-        if(settings == null) {
+        if (settings == null) {
             throw new RuntimeException("Service -> saveReport(): user settings not found");
         }
 
-        reportEntryTableManager.saveReportData(userId, reportData, settings.getHourlyRate());
+        reportEntryTableManager.saveReportData(userId, cleanedReportData, settings.getHourlyRate());
     }
+
+
 
     /**
      * fetches the stored report and user settings from database and generates the Excel report
@@ -225,11 +238,13 @@ public class Service {
      * @throws IllegalArgumentException if inputs are invalid
      */
     public void generateReport(String token, LocalDate periodStartDate) {
-        if (token == null || token.isBlank() || periodStartDate == null) {
+        String validToken = inputValidator.getValidOrNullToken(token);
+        LocalDate validStartDate = inputValidator.getValidOrNullPeriodStartDate(periodStartDate);
+        if (validToken == null || validStartDate == null) {
             throw new IllegalArgumentException("Service -> generateReport(): invalid inputs");
         }
 
-        int userId = getIdByToken(token);
+        int userId = getIdByToken(validToken);
         if (userId <= 0) {
             // token might be expired, suggest sign in again
             throw new TokenExpiredException("Service -> generateReport(): invalid token");
@@ -240,15 +255,16 @@ public class Service {
             throw new RuntimeException("Service -> generateReport(): user settings not found");
         }
 
-        OutgoingReportDataDto reportData = reportEntryTableManager.getReportByStartDate(userId, periodStartDate);
+        OutgoingReportDataDto reportData = reportEntryTableManager.getReportByStartDate(userId, validStartDate);
         if (reportData == null) {
-            throw new ReportNotFoundException("Service -> generateReport(): no report found for period starting " + periodStartDate);
+            throw new ReportNotFoundException("Service -> generateReport(): no report found for period starting " + validStartDate);
         }
 
-        this.dataProvider = new ReportDataProvider(settings, reportData);
-        this.fileWriter = new ExcelFileWriter(this.dataProvider);
-        this.fileWriter.getReportFile();
+        ReportDataProvider dataProvider = new ReportDataProvider(settings, reportData);
+        ExcelFileWriter fileWriter = new ExcelFileWriter(dataProvider);
+        fileWriter.getReportFile();
     }
+
 
     /**
      * ONLY UPDATES the record for specific report in database
@@ -261,22 +277,29 @@ public class Service {
      * @throws IllegalArgumentException if inputs (arguments) are invalid or period is changed
      */
     public void updateReport(String token, LocalDate initialReportStartDate, IncomingReportDataDto updatedReportData){
-        if (initialReportStartDate == null || updatedReportData == null || token == null || token.isBlank()) {
+        String validToken = inputValidator.getValidOrNullToken(token);
+        LocalDate validInitialStartDate = inputValidator.getValidOrNullPeriodStartDate(initialReportStartDate);
+        IncomingReportDataDto cleanedReportData = inputValidator.validateAndNormalizeReportData(updatedReportData);
+        if (validToken == null || validInitialStartDate == null || cleanedReportData == null) {
             throw new IllegalArgumentException("Service -> updateReport(): invalid inputs");
         }
 
-        int userId = getIdByToken(token);
-        if(userId <= 0){
+        if (!validInitialStartDate.equals(cleanedReportData.getPeriodStartDate())) {
+            throw new IllegalArgumentException("Service -> updateReport(): report period start date cannot be changed");
+        }
+
+        int userId = getIdByToken(validToken);
+        if (userId <= 0) {
             // token might be expired, suggest sign in again
             throw new TokenExpiredException("Service -> updateReport(): invalid token");
         }
 
-        stefaniuk.data.UserSettings settings = userTableManager.fetchUserSettings(userId);
-        if(settings == null) {
+        UserSettings settings = userTableManager.fetchUserSettings(userId);
+        if (settings == null) {
             throw new RuntimeException("Service -> updateReport(): user settings not found");
         }
 
-        reportEntryTableManager.updateReport(userId, initialReportStartDate, updatedReportData, settings.getHourlyRate());
+        reportEntryTableManager.updateReport(userId, validInitialStartDate, cleanedReportData, settings.getHourlyRate());
     }
 
 
@@ -288,17 +311,19 @@ public class Service {
      * @throws IllegalArgumentException if inputs (arguments) are invalid
      */
     public void deleteReport(String token, LocalDate periodStartDate){
-        if (token == null || token.isBlank() || periodStartDate == null) {
+        String validToken = inputValidator.getValidOrNullToken(token);
+        LocalDate validStartDate = inputValidator.getValidOrNullPeriodStartDate(periodStartDate);
+        if (validToken == null || validStartDate == null) {
             throw new IllegalArgumentException("Service -> deleteReport(): invalid inputs");
         }
 
-        int userId = getIdByToken(token);
-        if(userId <= 0){
+        int userId = getIdByToken(validToken);
+        if (userId <= 0) {
             // token might be expired, suggest sign in again
             throw new TokenExpiredException("Service -> deleteReport(): invalid token");
         }
 
-        reportEntryTableManager.deleteReport(userId, periodStartDate);
+        reportEntryTableManager.deleteReport(userId, validStartDate);
     }
 
 
@@ -310,12 +335,13 @@ public class Service {
      * @throws IllegalArgumentException if inputs (arguments) are invalid
      */
     public List<OutgoingReportDataDto> getAllReportList(String token){
-        if(token == null || token.isBlank()){
+        String validToken = inputValidator.getValidOrNullToken(token);
+        if (validToken == null) {
             throw new IllegalArgumentException("Service -> getAllReportList(): invalid inputs");
         }
 
-        int userId = getIdByToken(token);
-        if(userId <= 0){
+        int userId = getIdByToken(validToken);
+        if (userId <= 0) {
             // token might be expired, suggest sign in again
             throw new TokenExpiredException("Service -> getAllReportList(): invalid token");
         }
@@ -332,12 +358,13 @@ public class Service {
       * @throws IllegalArgumentException if inputs (arguments) are invalid
      */
     public UserSettingsResponseDto getUserSettings(String token){
-        if(token == null || token.isBlank()){
+        String validToken = inputValidator.getValidOrNullToken(token);
+        if (validToken == null) {
             throw new IllegalArgumentException("Service -> getUserSettings(): invalid inputs");
         }
 
-        int userId = getIdByToken(token);
-        if (userId <= 0){
+        int userId = getIdByToken(validToken);
+        if (userId <= 0) {
             // token might be expired, suggest sign in again
             throw new TokenExpiredException("Service -> getUserSettings(): invalid token");
         }
@@ -363,10 +390,12 @@ public class Service {
 
     /**
      * returns userId that corresponds to the provided token
+     * Precondition: token is valid (validated via InputValidator)
      * @param token String object representing the 32 character long AlphaNumeric token
      * @return int object representing userId that corresponds to provided token, or -1 if no match found or token is expired
      */
     private int getIdByToken(String token){
+        // despite precondition, i keep this if block for testing purposes
         if(token == null || token.isEmpty()){
             return -1;
         }
