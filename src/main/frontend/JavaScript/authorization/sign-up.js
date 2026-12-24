@@ -1,4 +1,5 @@
 import { errorMessages } from './error-messages.js';
+import { Validator } from './validator.js';
 
 const firstNameField = document.getElementById("firstName")
 const lastNameField = document.getElementById("lastName")
@@ -66,7 +67,7 @@ function addSubmitButtonListener(){
 function addPasswordListener() {
     confirmPasswordField.addEventListener("input", () => {
         if (attemptedRegister) {
-            if (doPasswordsMatch()) {
+            if (Validator.doPasswordsMatch(passwordField.value, confirmPasswordField.value)) {
                 removeMarkFieldError(confirmPasswordField);
             } else {
                 markFieldError(confirmPasswordField, "passwordsDoNotMatch")
@@ -106,7 +107,7 @@ function addHourlyRateListener(){
 function addHSTListener(){
     hstNumberField.addEventListener("input", () => {
         if (attemptedRegister) {
-            if (isHSTValid(hstNumberField.value)) {
+            if (Validator.isHSTValid(hstNumberField.value)) {
                 removeMarkFieldError(hstNumberField);
             } else {
                 markFieldError(hstNumberField, "invalidHstNumber")
@@ -126,7 +127,7 @@ function addHSTListener(){
 function addPhoneNumberListener(){
     phoneNumberField.addEventListener("input", () => {
         if (attemptedRegister) {
-            if (isPhoneNumberValid(phoneNumberField.value)) {
+            if (Validator.isPhoneNumberValid(phoneNumberField.value)) {
                 removeMarkFieldError(phoneNumberField);
             } else {
                 markFieldError(phoneNumberField, "invalidPhoneNumber");
@@ -175,7 +176,7 @@ function addEventListeners() {
     }
 
     passwordField.addEventListener("input", () => {
-        const passwordCriteria = validatePasswordCriteria(passwordField.value);
+        const passwordCriteria = Validator.validatePasswordCriteria(passwordField.value);
         updatePasswordCriteriaCheckList(passwordCriteria)
     })
 }
@@ -280,51 +281,6 @@ function removeMarkFieldError(htmlElement) {
 
 
 /**
- * Evaluates a password against standard complexity criteria and returns
- * a breakdown of which requirements are met
- *
- * Requirements checked:
- * - At least 8 characters long
- * - Contains at least one digit (0-9)
- * - Contains at least one special character (!@#$%^&*()_-.)
- * @param {string} password - The password string to evaluate.
- * @returns {{ "8_char_long": boolean, "contains_digit": boolean, "contains_special_char": boolean }}
- *           An object detailing the pass/fail status for each criterion
- */
-function validatePasswordCriteria(password) {
-    let rightLength = password.length >= 8;
-    let containsDigit = false;
-    let containsSpecialChar = false;
-
-    let specialCharacters = "!@#$%^&*()_-.";
-
-    for (let i = 0; i < password.length; i++) {
-        let char = password.charAt(i);
-        if (char >= '0' && char <= '9') {
-            containsDigit = true;
-        } else if (specialCharacters.includes(char)) {
-            containsSpecialChar = true;
-        }
-    }
-    return {
-        "8_char_long": rightLength,
-        "contains_digit": containsDigit,
-        "contains_special_char": containsSpecialChar
-    };
-}
-
-
-/**
- * Returns true if values of passwordField and confirmPasswordField are identical, false otherwise
- */
-function doPasswordsMatch(){
-    const password = passwordField.value;
-    const confirmedPassword = confirmPasswordField.value;
-    return password === confirmedPassword;
-}
-
-
-/**
  * Returns true if all input fields on the page are non-empty, false otherwise
  * @returns {boolean} true if all fields are not empty, false otherwise
  */
@@ -381,27 +337,6 @@ function markPasswordMismatch() {
 }
 
 
-/**
- * Checks whether name passes the length requirements
- * @param name string object to check
- * @returns {{ "minLength": boolean, "withinLength": boolean, "validChars": boolean }}
- */
-function validateNameCriteria(name){
-    if (!name || typeof name !== "string") {
-        return { "minLength": false, "withinLength": false, "validChars": false };
-    }
-    let minLength= name.trim().length >= 3;
-    let withinLength = name.trim().length < 50;
-
-    const regexPatter =/^[\p{L}\p{M}'-]+( [\p{L}\p{M}'-]+)*$/u
-    let validChars = regexPatter.test(name.trim());
-
-    return {
-        "minLength": minLength,
-        "withinLength": withinLength,
-        "validChars": validChars
-    };
-}
 
 /**
  * Applied only for first and last names fields
@@ -439,213 +374,6 @@ function highlightFailedNameCriteria(inputElement, nameCriteriaStatus, fieldLabe
         markFieldError(inputElement, "nameInvalidChars", fieldLabel);
     }
 }
-
-
-/**
- * Checks whether the HSTNumber is of a valid format:
- *  - 9 digits representing the Business Number
- *  - 2 letters representing the program identifier
- *  - 4 digits representing the reference number
- * @param HSTNumber string HST number to check
- * @returns true if HST number is valid, false otherwise
- */
-function isHSTValid(HSTNumber){
-    if(!HSTNumber || typeof HSTNumber !== "string") return false
-
-    const cleaned = HSTNumber.replaceAll(" ", "").replaceAll("-", "").toUpperCase();
-    const regexExpression = /^\d{9}[A-Z]{2}\d{4}$/u;
-    return regexExpression.test(cleaned)
-}
-
-
-/**
- * Checks whether email is valid based on the following requirements:
- *  - length is between 5 and 254 characters
- *  - contains exactly one "@" symbol
- *  - local part (before "@") does not start or end with a dot (".")
- *  - domain part (after "@") contains at least one dot (".")
- *  - domain part begins and ends with an alphanumeric character
- *  - top-level domain (extension after last dot) is at least 2 letters long
- *  - no spaces of any kind
- *  - no consecutive dots ("..") in either the local or domain part
- *
- * @param {string} email The email string to evaluate
- * @returns true if email satisfies all requirements, false otherwise
- */
-function isEmailValid(email) {
-    if (!email || typeof email !== "string") return false
-    if(email.trim().length < 5 || email.trim().length > 256) return false
-
-    const regexEmail =  /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z0-9-]{2,}$/
-    return regexEmail.test(email)
-}
-
-/**
- - Checks whether phoneNumber is valid based on the following requirements:
- -  - after removing formatting characters (spaces, dashes, parentheses, dots, and leading "+"), contains only digits
- -  - length is exactly 10 digits (or 11 digits if starting with the country code "1")
- -  - area code (first 3 digits) begins with a digit from 2 to 9
- -  - area code is not a reserved N11 service code (second and third digits are not both "1")
- -  - central office code (next 3 digits) begins with a digit from 2 to 9
- -  - central office code is not a reserved N11 service code (fifth and sixth digits are not both "1")
- -  - does not consist of 10 identical digits (e.g., "2222222222")
- *
- - @param {string} phoneNumber The phone number string to evaluate
- - @returns true if phoneNumber satisfies all requirements, false otherwise
- */
-function isPhoneNumberValid(phoneNumber) {
-    if (!phoneNumber || typeof phoneNumber !== "string") return false;
-
-    let cleaned = phoneNumber.trim();
-    if (cleaned.startsWith("+")) {
-        cleaned = cleaned.slice(1);
-    }
-    cleaned = cleaned.replaceAll(/[\s\-().]/g, "");
-
-    if (!/^\d+$/.test(cleaned)) return false;
-
-    if (cleaned.length === 11 && cleaned.startsWith("1")) {
-        cleaned = cleaned.slice(1);
-    }
-
-    if (cleaned.length !== 10) return false;
-
-    const regexPhoneNumber = /^[2-9](?!11)\d{2}[2-9](?!11)\d{6}$/;
-    const regexAllSameDigit = /^(\d)\1{9}$/;
-
-    return regexPhoneNumber.test(cleaned) && !regexAllSameDigit.test(cleaned);
-}
-
-
-/**
- * Checks whether streetAddress is valid based on the following requirements:
- *  - length is between 3 and 100 characters (after trimming)
- *  - must contain at least one digit
- *  - must contain at least one letter (including French accented characters)
- *  - allowed letters, digits (0-9), spaces, and safe delimiters (-, ., ', #, /)
- *  - alphanumeric start only
- *  - ends with alphanumeric or "."
- *  - no consecutive identical delimiters (e.g., "--", "..", "//")
- * @param {string} street The street address string to evaluate
- * @returns {boolean} True if the street satisfies all requirements, false otherwise
- */
-function isStreetAddressValid(street) {
-    if (!street || typeof street !== "string") return false;
-    const trimmed = street.trim();
-
-    if (trimmed.length < 3 || trimmed.length > 100) return false;
-
-    if (!/\d/.test(trimmed) || !/[\p{L}\p{M}]/u.test(trimmed)) return false;
-
-    const consecutiveDelimiters = /([-./'#])\1/;
-    if (consecutiveDelimiters.test(trimmed)) return false;
-
-    const streetAddressPattern = /^[\p{L}\p{M}\d][\d\p{L}\p{M}\-.,'#/\s]*[\p{L}\p{M}\d.,]$/u;
-    return streetAddressPattern.test(trimmed);
-}
-
-
-
-/**
- * Checks whether addressLine2 (Apt, Suite, Unit) is valid based on the following requirements:
- *  - optional field: completely empty string (0 characters after trimming) is valid
- *  - if provided, length is between 1 and 50 characters (after trimming)
- *  - contains only alphanumeric characters (a-z, A-Z, 0-9), spaces, and safe delimiters (#, -, ., /, ,)
- *  - start allowed: Alphanumeric or #
- *  - end allowed: Alphanumeric or .
- * @param {string} addressLine2 secondary address string to evaluate
- * @returns {boolean} True if empty or satisfies all requirements, false otherwise
- */
-function isAddressLine2Valid(addressLine2) {
-    if (typeof addressLine2 !== "string") return false;
-
-    const trimmed = addressLine2.trim();
-    if (trimmed.length === 0) return true;
-    if (trimmed.length > 50) return false;
-    if (trimmed.endsWith("#")) return false;
-
-    const duplicateDelimitersRegex = /([#.,\/-])\1/;
-    if (duplicateDelimitersRegex.test(trimmed)) return false;
-
-    if ((trimmed.match(/#/g) || []).length > 1) return false;
-
-    const addressLine2Pattern = /^[A-Za-z0-9#](?:[A-Za-z0-9 \-.,\/]*[A-Za-z0-9.])?$/u;
-    return addressLine2Pattern.test(trimmed);
-}
-
-
-
-/**
- * Checks whether cityName is valid based on the following requirements:
- *  - length is between 2 and 60 characters (after trimming)
- *  - letters allowed: standard Latin (a-z, A-Z) and accented characters (e.g., é, è, ê, ç, ï, à, â)
- *  - delimiters allowed: space, hyphen (-), apostrophe ('), and period (.)
- *  - no digits
- *  - no special symbols (#, /, _, @, !, etc.)
- *  - start with letter
- *  - ends with letter or "."
- *  - no consecutive identical delimiters (e.g., "--", "''", "..", or "  ")
- * @param {string} city The city name string to evaluate
- * @returns {boolean} True if the city name conforms to Canadian naming standards, false otherwise.
- */
-function isCityValid(city){
-    if(!city || typeof city !== "string") return false
-    const trimmed = city.trim()
-
-    if(trimmed.length < 2 || trimmed.length > 60) return false
-
-    const repeatedDelimiterPattern = /(['. -])\1/
-    if(repeatedDelimiterPattern.test(trimmed)) return false
-
-    const cityNameAddressPattern = /^\p{sc=Latin}[\p{sc=Latin}.' -]*[\p{sc=Latin}.]$/u
-    return cityNameAddressPattern.test(trimmed)
-}
-
-/**
- * Checks whether postal code is valid based on the following requirements:
- *  - cannot be empty or solely whitespace
- *  - length must be exactly 6 characters (without space) or 7 characters (with a single space)
- *  - patter Letter-Digit-Letter [Space] Digit-Letter-Digit
- *  - not case-sensitive
- *  - excludes illegal letters: D, F, I, O, Q, U
- *  - first letter cannot be W or Z
- *  - start allowed: (A-C, E, G-H, J-N, P, R-V, X-Y)
- *  - end allowed: digit only (0-9)
- * @param {string} postalCode  secondary address string to evaluate
- * @returns {boolean} True if postal code satisfies all requirements, false otherwise
- */
-function isPostalCodeValid(postalCode){
-    if(!postalCode || typeof postalCode !== "string") return false
-
-    const cleaned = postalCode.replaceAll(/\s+/g, "").toUpperCase()
-    if(cleaned.length !== 6) return false
-
-    const illegalLettersRegex = /[DFIOQU]/
-    if(illegalLettersRegex.test(cleaned)) return false
-
-    const illegalStartRegex = /^[WZ]/
-    if(illegalStartRegex.test(cleaned)) return false
-
-    const postalCodePatternRegex = /^([A-Z]\d){3}$/
-    return postalCodePatternRegex.test(cleaned)
-}
-
-/**
- * Checks whether hourly rate is valid based on the following requirements:
- *  - does not end with dot
- *  - does not begin with dot
- *  - does not have any character other than dot and numbers
- *  - does not have more than two decimal places
- * @param {string} hourlyRate Hourly rate to evaluate
- * @returns true if hourly rate satisfies all requirements, false otherwise
- */
-function isHourlyRateValid(hourlyRate){
-    if(!hourlyRate || typeof hourlyRate !== "string") return false
-
-    const validHourlyRateRegex = /^\d+(\.\d{1,2})?$/
-    return validHourlyRateRegex.test(hourlyRate)
-}
-
 
 /**
  * Capitalizes the first letter of a single word and converts the remainder to lowercase
@@ -862,61 +590,61 @@ function getUserRegistrationData() {
 
 function registerUser(){
     attemptedRegister = true
-    const firstNameCriteriaStatus = validateNameCriteria(firstNameField.value)
+    const firstNameCriteriaStatus = Validator.validateNameCriteria(firstNameField.value)
     const validFirstName = firstNameCriteriaStatus["minLength"]
         && firstNameCriteriaStatus["withinLength"]
         && firstNameCriteriaStatus["validChars"]
 
-    const lastNameCriteriaStatus = validateNameCriteria(lastNameField.value)
+    const lastNameCriteriaStatus = Validator.validateNameCriteria(lastNameField.value)
     const validLastName = lastNameCriteriaStatus["minLength"]
         && lastNameCriteriaStatus["withinLength"]
         && lastNameCriteriaStatus["validChars"]
 
-    const passwordCriteriaStatus = validatePasswordCriteria(passwordField.value)
+    const passwordCriteriaStatus = Validator.validatePasswordCriteria(passwordField.value)
     const validPassword = passwordCriteriaStatus["8_char_long"]
         && passwordCriteriaStatus["contains_digit"]
         && passwordCriteriaStatus["contains_special_char"]
 
     let readyToRegister = true
 
-    if(!isHourlyRateValid(hourlyRateField.value)){
+    if(!Validator.isHourlyRateValid(hourlyRateField.value)){
         readyToRegister = false
         hourlyRateField.focus()
         markFieldError(hourlyRateField, "invalidHourlyRate")
     }
 
-    if(!isHSTValid(hstNumberField.value)){
+    if(!Validator.isHSTValid(hstNumberField.value)){
         readyToRegister = false;
         hstNumberField.focus();
         markFieldError(hstNumberField, "invalidHstNumber");
     }
 
-    if (!isStreetAddressValid(streetAddressField.value)) {
+    if (!Validator.isStreetAddressValid(streetAddressField.value)) {
         readyToRegister = false;
         streetAddressField.focus();
         markFieldError(streetAddressField, "invalidStreetAddress");
     }
 
-    if (!isAddressLine2Valid(addressLine2Field.value)) {
+    if (!Validator.isAddressLine2Valid(addressLine2Field.value)) {
         readyToRegister = false;
         addressLine2Field.focus();
         markFieldError(addressLine2Field, "invalidAddressLine2");
     }
 
-    if (!isCityValid(cityField.value)) {
+    if (!Validator.isCityValid(cityField.value)) {
         readyToRegister = false;
         cityField.focus();
         markFieldError(cityField, "invalidCity");
     }
 
 
-    if (!isPostalCodeValid(postalCodeField.value)) {
+    if (!Validator.isPostalCodeValid(postalCodeField.value)) {
         readyToRegister = false;
         postalCodeField.focus();
         markFieldError(postalCodeField, "invalidPostalCode");
     }
 
-    if(!doPasswordsMatch()){
+    if (!Validator.doPasswordsMatch(passwordField.value, confirmPasswordField.value)) {
         readyToRegister = false;
         markPasswordMismatch();
     }
@@ -927,14 +655,14 @@ function registerUser(){
         highlightFailedPasswordCriteria(passwordCriteriaStatus);
     }
 
-    if(!isEmailValid(emailField.value)){
+    if(!Validator.isEmailValid(emailField.value)){
         readyToRegister = false
         emailField.focus();
         markFieldError(emailField, "invalidEmail")
     }
 
 
-    if(!isPhoneNumberValid(phoneNumberField.value)){
+    if(!Validator.isPhoneNumberValid(phoneNumberField.value)){
         readyToRegister = false
         phoneNumberField.focus();
         markFieldError(phoneNumberField, "invalidPhoneNumber")
