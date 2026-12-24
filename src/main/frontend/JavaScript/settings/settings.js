@@ -1,4 +1,5 @@
 import { settingsErrorMessages } from './settings-error-messages.js';
+import { Validator } from '../validation/validator.js';
 
 const fullNameField = document.getElementById("fullName");
 const phoneNumberField = document.getElementById("phoneNumber");
@@ -124,9 +125,9 @@ function addEventListeners() {
         // live re-check phone and hst after a failed save, otherwise clear error
         field.addEventListener("input", () => {
             if (attemptedSave && field === phoneNumberField) {
-                isPhoneNumberValid(field.value) ? removeMarkFieldError(field) : markFieldError(field, "invalidPhoneNumber");
+                Validator.isPhoneNumberValid(field.value) ? removeMarkFieldError(field) : markFieldError(field, "invalidPhoneNumber");
             } else if (attemptedSave && field === hstNumberField) {
-                isHSTValid(field.value) ? removeMarkFieldError(field) : markFieldError(field, "invalidHstNumber");
+                Validator.isHSTValid(field.value) ? removeMarkFieldError(field) : markFieldError(field, "invalidHstNumber");
             } else {
                 removeMarkFieldError(field);
             }
@@ -243,139 +244,13 @@ function closeAddressEditSection() {
 
 
 /**
- - Checks whether full name passes length and character requirements
- - @param {string} fullName Full name string to evaluate
- - @returns {boolean}
- */
-function isFullNameValid(fullName) {
-    if (!fullName || typeof fullName !== "string") return false;
-    const trimmed = fullName.trim();
-    if (trimmed.length < 3 || trimmed.length > 100) return false;
-
-    const parts = trimmed.split(/\s+/);
-    if (parts.length < 2) return false;
-
-    const regexPattern = /^[\p{L}\p{M}'-]+$/u;
-    for (let i = 0; i < parts.length; i++) {
-        if (parts[i].length < 2 || parts[i].length > 50 || !regexPattern.test(parts[i])) {
-            return false;
-        }
-    }
-    return true;
-}
-
-
-/**
- - Checks whether phone number is a valid 10-digit canadian number
- - @param {string} phoneNumber The phone number string to evaluate
- - @returns {boolean}
- */
-function isPhoneNumberValid(phoneNumber) {
-    if (!phoneNumber || typeof phoneNumber !== "string") return false;
-
-    let cleaned = phoneNumber.trim().replace(/^\+/, "").replaceAll(/[\s\-().]/g, "");
-    if (!/^\d+$/.test(cleaned)) return false;
-
-    if (cleaned.length === 11 && cleaned.startsWith("1")) {
-        cleaned = cleaned.slice(1);
-    }
-
-    if (cleaned.length !== 10) return false;
-    return /^[2-9](?!11)\d{2}[2-9](?!11)\d{6}$/.test(cleaned) && !/^(\d)\1{9}$/.test(cleaned);
-}
-
-
-/**
- - Checks whether street address is valid (supports French accents and safe delimiters)
- - @param {string} street The street address string to evaluate
- - @returns {boolean}
- */
-function isStreetAddressValid(street) {
-    if (!street || typeof street !== "string") return false;
-    const trimmed = street.trim();
-
-    if (trimmed.length < 3 || trimmed.length > 100) return false;
-    if (!/\d/.test(trimmed) || !/[\p{L}\p{M}]/u.test(trimmed)) return false;
-    if (/([-./'#])\1/.test(trimmed)) return false;
-
-    return /^[\p{L}\p{M}\d][\d\p{L}\p{M}\-.,'#/\s]*[\p{L}\p{M}\d.,]$/u.test(trimmed);
-}
-
-
-/**
- - Checks whether optional addressLine2 (apt, suite, unit) is valid
- - @param {string} addressLine2 Secondary address string to evaluate
- - @returns {boolean}
- */
-function isAddressLine2Valid(addressLine2) {
-    if (typeof addressLine2 !== "string") return false;
-    const trimmed = addressLine2.trim();
-
-    if (trimmed.length === 0) return true;
-    if (trimmed.length > 50 || trimmed.endsWith("#")) return false;
-    if (/([#.,\/-])\1/.test(trimmed) || (trimmed.match(/#/g) || []).length > 1) return false;
-
-    return /^[A-Za-z0-9#](?:[A-Za-z0-9 \-.,\/]*[A-Za-z0-9.])?$/u.test(trimmed);
-}
-
-
-/**
- - Checks whether city is valid (supports Latin accented characters and safe delimiters)
- - @param {string} city The city string to evaluate
- - @returns {boolean}
- */
-function isCityValid(city) {
-    if (!city || typeof city !== "string") return false;
-    const trimmed = city.trim();
-
-    if (trimmed.length < 2 || trimmed.length > 60 || /(['. -])\1/.test(trimmed)) return false;
-    return /^\p{sc=Latin}[\p{sc=Latin}.' -]*[\p{sc=Latin}.]$/u.test(trimmed);
-}
-
-
-/**
- - Checks whether Canadian postal code is valid (A1A 1A1, space optional)
- - @param {string} postalCode The postal code string to evaluate
- - @returns {boolean}
- */
-function isPostalCodeValid(postalCode) {
-    if (!postalCode || typeof postalCode !== "string") return false;
-    const cleaned = postalCode.replaceAll(/\s+/g, "").toUpperCase();
-    return /^[ABCEGHJ-NPRSTVXY]\d[ABCEGHJ-NPRSTV-Z]\d[ABCEGHJ-NPRSTV-Z]\d$/.test(cleaned);
-}
-
-
-/**
- - Checks whether HST number matches 9 digits + 2 letters + 4 digits
- - @param {string} HSTNumber HST number string to check
- - @returns {boolean}
- */
-function isHSTValid(HSTNumber) {
-    if (!HSTNumber || typeof HSTNumber !== "string") return false;
-    const cleaned = HSTNumber.replaceAll(/[\s-]/g, "").toUpperCase();
-    return /^\d{9}[A-Z]{2}\d{4}$/u.test(cleaned);
-}
-
-
-/**
- - Checks whether hourly rate is a positive number with up to two decimal places
- - @param {string} hourlyRate Hourly rate string to evaluate
- - @returns {boolean}
- */
-function isHourlyRateValid(hourlyRate) {
-    if (!hourlyRate || typeof hourlyRate !== "string") return false;
-    return /^\d+(\.\d{1,2})?$/.test(hourlyRate) && parseFloat(hourlyRate) > 0;
-}
-
-
-/**
  - Validates all separate address edit fields and marks any invalid entries
  - @returns {boolean}
  */
 function areAddressFieldsValid() {
     let valid = true;
 
-    if (!isPostalCodeValid(postalCodeField.value)) {
+    if (!Validator.isPostalCodeValid(postalCodeField.value)) {
         valid = false;
         postalCodeField.focus();
         markFieldError(postalCodeField, "invalidPostalCode");
@@ -391,7 +266,7 @@ function areAddressFieldsValid() {
         removeMarkFieldError(provinceField);
     }
 
-    if (!isCityValid(cityField.value)) {
+    if (!Validator.isCityValid(cityField.value)) {
         valid = false;
         cityField.focus();
         markFieldError(cityField, "invalidCity");
@@ -399,7 +274,7 @@ function areAddressFieldsValid() {
         removeMarkFieldError(cityField);
     }
 
-    if (!isAddressLine2Valid(addressLine2Field.value)) {
+    if (!Validator.isAddressLine2Valid(addressLine2Field.value)) {
         valid = false;
         addressLine2Field.focus();
         markFieldError(addressLine2Field, "invalidAddressLine2");
@@ -407,7 +282,7 @@ function areAddressFieldsValid() {
         removeMarkFieldError(addressLine2Field);
     }
 
-    if (!isStreetAddressValid(streetAddressField.value)) {
+    if (!Validator.isStreetAddressValid(streetAddressField.value)) {
         valid = false;
         streetAddressField.focus();
         markFieldError(streetAddressField, "invalidStreetAddress");
@@ -483,13 +358,13 @@ function saveChanges() {
     const isUpdatingAddress = isEditingAddress && hasAddressEditInput();
 
     // validate main fields
-    if (!isHourlyRateValid(hourlyRateField.value)) {
+    if (!Validator.isHourlyRateValid(hourlyRateField.value)) {
         readyToSave = false;
         hourlyRateField.focus();
         markFieldError(hourlyRateField, "invalidHourlyRate");
     }
 
-    if (!isHSTValid(hstNumberField.value)) {
+    if (!Validator.isHSTValid(hstNumberField.value)) {
         readyToSave = false;
         hstNumberField.focus();
         markFieldError(hstNumberField, "invalidHstNumber");
@@ -499,13 +374,13 @@ function saveChanges() {
         readyToSave = false;
     }
 
-    if (!isPhoneNumberValid(phoneNumberField.value)) {
+    if (!Validator.isPhoneNumberValid(phoneNumberField.value)) {
         readyToSave = false;
         phoneNumberField.focus();
         markFieldError(phoneNumberField, "invalidPhoneNumber");
     }
 
-    if (!isFullNameValid(fullNameField.value)) {
+    if (!Validator.isFullNameValid(fullNameField.value)) {
         readyToSave = false;
         fullNameField.focus();
         markFieldError(fullNameField, "invalidFullName");

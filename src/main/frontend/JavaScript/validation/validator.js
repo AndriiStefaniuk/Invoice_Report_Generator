@@ -257,9 +257,10 @@ export class Validator {
      */
     static isHourlyRateValid(hourlyRate) {
         if (!hourlyRate || typeof hourlyRate !== "string") return false;
+        const trimmed = hourlyRate.trim();
 
         const validHourlyRateRegex = /^\d+(\.\d{1,2})?$/;
-        return validHourlyRateRegex.test(hourlyRate);
+        return validHourlyRateRegex.test(trimmed) && parseFloat(trimmed) > 0;
     }
 
 
@@ -345,5 +346,29 @@ export class Validator {
 
         const hoursValue = parseFloat(trimmed);
         return hoursValue >= 0 && hoursValue <= 168;
+    }
+
+
+    /**
+     * Checks whether full name passes length and character requirements.
+     * Requires at least two words, each 2–50 characters, containing only letters, hyphens, and apostrophes.
+     * @param {string} fullName Full name string to evaluate
+     * @returns {boolean} true if valid, false otherwise
+     */
+    static isFullNameValid(fullName) {
+        if (!fullName || typeof fullName !== "string") return false;
+        const trimmed = fullName.trim();
+        if (trimmed.length < 3 || trimmed.length > 100) return false;
+
+        const parts = trimmed.split(/\s+/);
+        if (parts.length < 2) return false;
+
+        const regexPattern = /^[\p{L}\p{M}'-]+$/u;
+        for (let i = 0; i < parts.length; i++) {
+            if (parts[i].length < 2 || parts[i].length > 50 || !regexPattern.test(parts[i])) {
+                return false;
+            }
+        }
+        return true;
     }
 }
