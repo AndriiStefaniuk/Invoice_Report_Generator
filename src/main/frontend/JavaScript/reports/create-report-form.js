@@ -1,5 +1,6 @@
 import { translations } from "./create-report-theme-language.js";
 import { Validator } from "../validation/validator.js";
+import { Formatter } from "../validation/formatter.js";
 
 const reportStartDateField = document.getElementById("reportStartDate");
 const periodRangeDisplay = document.getElementById("periodRange");
@@ -64,7 +65,7 @@ function initializePage() {
 function initializeDefaultDate() {
     const defaultDate = new Date();
     defaultDate.setDate(defaultDate.getDate() - 14);
-    reportStartDateField.value = formatDateToIso(defaultDate);
+    reportStartDateField.value = Formatter.formatDateToIso(defaultDate);
     updatePeriodRangeDisplay();
 }
 
@@ -292,19 +293,6 @@ function showSuccessModal() {
     goToMainButton.focus();
 }
 
-
-/**
- * Converts a Date object into ISO string format "YYYY-MM-DD" using local time
- * @param {Date} date Date object to format
- * @returns {string} Date formatted as YYYY-MM-DD
- */
-function formatDateToIso(date) {
-    const year = date.getFullYear();
-    // turn the zero indexed month into 2 digit month representation
-    const month = String(date.getMonth() + 1).padStart(2, "0");
-    const day = String(date.getDate()).padStart(2, "0");
-    return year + "-" + month + "-" + day;
-}
 
 
 /**
@@ -594,19 +582,6 @@ function hideAllDropdowns() {
     }
 }
 
-/**
- * Normalizes a string for flexible matching by turning to lower case it and stripping
- * all whitespace and punctuation characters
- * @param {string} value Raw string to normalize
- * @returns {string} Lowercase alphanumeric string without spaces or punctuation
- */
-function normalizeForSearch(value) {
-    if (!value || typeof value !== "string") {
-        return "";
-    }
-
-    return value.toLowerCase().replace(/[\s\p{P}\p{S}]+/gu, "");
-}
 
 /**
  * Renders filtered autocomplete suggestions into a dropdown list.
@@ -622,13 +597,13 @@ function renderSuggestionsDropdown(dropdownElement, sourceList, query, suggestio
         return;
     }
 
-    const normalizedQuery = normalizeForSearch(query);
+    const normalizedQuery = Formatter.normalizeForSearch(query);
     const matches = [];
 
     for (let i = 0; i < sourceList.length; i++) {
         if (
             normalizedQuery === "" ||
-            normalizeForSearch(sourceList[i]).includes(normalizedQuery)
+            Formatter.normalizeForSearch(sourceList[i]).includes(normalizedQuery)
         ) {
             matches.push(sourceList[i]);
         }
@@ -789,37 +764,6 @@ function isFormFilled() {
 }
 
 
-/**
- * Builds the JSON object matching IncomingReportDataDto on the server:
- *      sites: [{ site_address, work_done }]
- *      period_start_date: "YYYY-MM-DD"
- *      first_week_hours: number
- *      second_week_hours: number
- * @returns {Object} Report data ready to be serialized as JSON
- */
-function getReportData() {
-    const formattedSites = [];
-
-    for (let i = 0; i < sitesList.length; i++) {
-        const cleanedWork = [];
-        for (let j = 0; j < sitesList[i].workDone.length; j++) {
-            cleanedWork.push(sitesList[i].workDone[j].trim());
-        }
-
-        formattedSites.push({
-            "site_address": sitesList[i].address.trim(),
-            "work_done": cleanedWork
-        });
-    }
-
-    return {
-        "sites": formattedSites,
-        "period_start_date": reportStartDateField.value.trim(),
-        "first_week_hours": parseFloat(weekOneHoursField.value.trim()),
-        "second_week_hours": parseFloat(weekTwoHoursField.value.trim())
-    };
-}
-
 
 /**
  * Validates all report fields. If valid, builds the report JSON object
@@ -877,7 +821,11 @@ function generateReport() {
     const token = localStorage.getItem("token") || "";
     const payload = {
         "token": token,
-        "report_data": getReportData()
+        "report_data": Formatter.formatReportData(
+            sitesList,
+            reportStartDateField.value,
+            weekOneHoursField.value,
+            weekTwoHoursField.value)
     };
     console.log(payload);
     showSuccessModal();

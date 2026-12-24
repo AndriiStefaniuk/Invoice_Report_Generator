@@ -240,4 +240,84 @@ export class Formatter {
 
         return hstNumber.replaceAll(/\s/g, "").replaceAll("-", "").toUpperCase();
     }
+
+
+    /**
+     * Converts a Date object into ISO string format "YYYY MM DD" separated by dashes using local time
+     * @param {Date} date Date object to format
+     * @returns {string} Date formatted as ISO string, or an empty string if input is invalid
+     */
+    static formatDateToIso(date) {
+        if (!(date instanceof Date) || Number.isNaN(date.getTime())) {
+            return "";
+        }
+
+        const year = date.getFullYear();
+        // turn the zero indexed month into 2 digit month representation
+        const month = String(date.getMonth() + 1).padStart(2, "0");
+        const day = String(date.getDate()).padStart(2, "0");
+        return year + "-" + month + "-" + day;
+    }
+
+
+    /**
+     * Normalizes a string for flexible matching by turning it to lower case and stripping
+     * all whitespace and punctuation characters
+     * @param {string} value Raw string to normalize
+     * @returns {string} Lowercase alphanumeric string without spaces or punctuation
+     *                   or "" if input is falsy or not a string
+     */
+    static normalizeForSearch(value) {
+        if (!value || typeof value !== "string") {
+            return "";
+        }
+
+        return value.toLowerCase().replace(/[\s\p{P}\p{S}]+/gu, "");
+    }
+
+
+
+    /**
+     * Builds the JSON object matching IncomingReportDataDto on the server:
+     *   sites: [{ site_address, work_done }]
+     *   period_start_date: ISO date string
+     *   first_week_hours: number
+     *   second_week_hours: number
+     * Precondition: all fields must be validated by Validator before calling
+     * Treats non array sitesList as empty and non string text inputs as empty strings
+     * Returns NaN for first_week_hours or second_week_hours if the corresponding hour input cannot be parsed as a number
+     * @param {Array<{ address: string, workDone: string[] }>} sitesList
+     * @param {string} periodStartDate
+     * @param {string|number} firstWeekHours
+     * @param {string|number} secondWeekHours
+     * @returns {Object} Report data ready to be serialized as JSON
+     */
+    static formatReportData(sitesList, periodStartDate, firstWeekHours, secondWeekHours) {
+        const formattedSites = [];
+
+        if (Array.isArray(sitesList)) {
+            for (let i = 0; i < sitesList.length; i++) {
+                const site = sitesList[i];
+                const cleanedWork = [];
+                if (site && Array.isArray(site.workDone)) {
+                    for (let j = 0; j < site.workDone.length; j++) {
+                        if (typeof site.workDone[j] === "string") {
+                            cleanedWork.push(site.workDone[j].trim());
+                        }
+                    }
+                }
+
+                formattedSites.push({
+                    "site_address": site && typeof site.address === "string" ? site.address.trim() : "",
+                    "work_done": cleanedWork });
+            }
+        }
+
+        return {
+            "sites": formattedSites,
+            "period_start_date": typeof periodStartDate === "string" ? periodStartDate.trim() : "",
+            "first_week_hours": parseFloat(String(firstWeekHours).trim()),
+            "second_week_hours": parseFloat(String(secondWeekHours).trim())
+        };
+    }
 }
