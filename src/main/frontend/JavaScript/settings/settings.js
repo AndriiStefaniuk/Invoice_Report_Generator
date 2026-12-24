@@ -1,5 +1,6 @@
 import { settingsErrorMessages } from './settings-error-messages.js';
 import { Validator } from '../validation/validator.js';
+import { Formatter } from '../validation/formatter.js';
 
 const fullNameField = document.getElementById("fullName");
 const phoneNumberField = document.getElementById("phoneNumber");
@@ -295,58 +296,6 @@ function areAddressFieldsValid() {
 
 
 /**
- - Converts a string into title case, preserving hyphens, apostrophes, and lowercase possessive 's
- - @param {string} string raw string to format
- - @returns {string}
- */
-function toTitleCase(string) {
-    if (!string || typeof string !== "string") return "";
-
-    const words = string.trim().toLowerCase().split(/\s+/);
-    for (let i = 0; i < words.length; i++) {
-        const parts = words[i].split(/([-'])/g);
-        for (let j = 0; j < parts.length; j++) {
-            if (parts[j] !== "s" || parts[Math.max(0, j - 1)] !== "'") {
-                parts[j] = parts[j].slice(0, 1).toUpperCase() + parts[j].slice(1).toLowerCase();
-            }
-        }
-        words[i] = parts.join("");
-    }
-    return words.join(" ");
-}
-
-
-/**
- - Formats phone number as XXX-XXX-XXXX
- - @returns {string}
- */
-function getPhoneNumber() {
-    let cleaned = phoneNumberField.value.trim().replace(/^\+/, "").replaceAll(/[\s\-().]/g, "");
-    if (cleaned.length === 11 && cleaned.startsWith("1")) {
-        cleaned = cleaned.slice(1);
-    }
-    return cleaned.slice(0, 3) + "-" + cleaned.slice(3, 6) + "-" + cleaned.slice(6);
-}
-
-
-/**
- - Builds the formatted home address string with "|" separating street and city lines
- - @returns {string}
- */
-function buildHomeAddressWithPipe() {
-    const street = streetAddressField.value.trim();
-    const unit = addressLine2Field.value.trim();
-    const city = toTitleCase(cityField.value.trim());
-    const province = provinceField.value.toUpperCase();
-    const rawPostal = postalCodeField.value.replaceAll(/\s+/g, "").toUpperCase();
-    const postalCode = rawPostal.slice(0, 3) + " " + rawPostal.slice(3);
-
-    const fullStreet = unit !== "" ? street + ", " + unit : street;
-    return fullStreet + "|" + city + ", " + province + " " + postalCode;
-}
-
-
-/**
  - Validates all settings fields, normalizes values, locks fields back to read-only,
  - hides the address edit section, and hides the save button if all checks pass
  */
@@ -397,12 +346,17 @@ function saveChanges() {
     if (!readyToSave) return;
 
     // build normalized settings object
-    const hstClean = hstNumberField.value.replaceAll(/[\s-]/g, "").toUpperCase();
+    const hstClean = Formatter.getHSTNumber(hstNumberField.value);
     const updatedSettings = {
-        "full_name": toTitleCase(fullNameField.value),
-        "phone_number": getPhoneNumber(),
+        "full_name": Formatter.toTitleCase(fullNameField.value),
+        "phone_number": Formatter.getPhoneNumber(phoneNumberField.value),
         "home_address": isUpdatingAddress
-            ? buildHomeAddressWithPipe()
+            ? Formatter.getHomeAddress(
+                streetAddressField.value,
+                addressLine2Field.value,
+                cityField.value,
+                provinceField.value.toUpperCase(),
+                postalCodeField.value)
             : homeAddressField.value.trim().replace("\n", "|"),
         "hst_number": hstClean,
         "hourly_rate": parseFloat(hourlyRateField.value)
