@@ -1,5 +1,6 @@
 import { errorMessages } from './error-messages.js';
 import { Validator } from "../validation/validator.js";
+import { Formatter } from "../validation/formatter.js";
 
 const firstNameField = document.getElementById("firstName")
 const lastNameField = document.getElementById("lastName")
@@ -349,16 +350,13 @@ function markPasswordMismatch() {
  *   - "minLength" (min 3 chars),
  *   - "withinLength" (max 50 chars), or
  *   - "validChars" (allowed letters, hyphens, and apostrophes)
- * @param fieldLabel - The localized label of the field to replace {fieldLabel}.
+ * @param fieldLabel The localized label of the field to replace {fieldLabel}.
  *                     Must contain one of these specific values:
  *   - 'firstNameLabel'
  *   - 'lastNameLabel'
  */
 function highlightFailedNameCriteria(inputElement, nameCriteriaStatus, fieldLabel) {
     if (!inputElement || !nameCriteriaStatus || !fieldLabel) return;
-
-    const languageButton = document.querySelector(".lang-btn[aria-pressed=\"true\"]")
-    let language = languageButton ? languageButton.getAttribute("data-lang") : "en"
 
     if (!nameCriteriaStatus["minLength"]) {
         markFieldError(inputElement, "nameTooShort",fieldLabel);
@@ -375,218 +373,38 @@ function highlightFailedNameCriteria(inputElement, nameCriteriaStatus, fieldLabe
     }
 }
 
+
+
 /**
- * Capitalizes the first letter of a single word and converts the remainder to lowercase
- * @param {string} word word to capitalize
- * @returns {string} The capitalized word, or an empty string if input is falsy
+ * Collects, formats, and returns the user registration data from the form fields
+ * Precondition: all form fields must be filled in and pass Validator checks
+ * @returns {{
+ *   username: string,
+ *   password: string,
+ *   phone_number: string,
+ *   full_name: string,
+ *   home_address: string,
+ *   hst_number: string,
+ *   hourly_rate: number
+ * }} Formatted user registration payload ready to be sent to the server
  */
-function capitalizeWord(word) {
-    if (!word) return "";
-    return word.slice(0, 1).toUpperCase() + word.slice(1).toLowerCase();
-}
-
-
-/**
- * Converts string into Title case.
- * Capitalizes first letter of each word keeping the rest in lower case
- * Capitalizes words after dash and apostrophe, keeping the delimiter
- * Trims string, keeps one space between each word
- * @param {string} string raw string to turn into Title case
- * @returns {string} string in title case, or an empty string if argument is falsy
- */
-function toTitleCase(string) {
-    if (!string || typeof string !== "string") return "";
-
-    let words = string.trim().toLowerCase().split(/\s+/);
-
-    for (let i = 0; i < words.length; i ++){
-        let parts = words[i].split(/([-'])/g)
-        for (let j = 0; j < parts.length; j++) {
-            if(parts[j] === "s" && parts[Math.max(0, j -1)] === "'"){
-
-            } else {
-                parts[j] = capitalizeWord(parts[j])
-            }
-            words[i] = parts.join("")
-        }
-    }
-    return words.join(" ");
-}
-
-
-/**
- * Returns name with all parts capitalized:
- * Separates by apostrophe, hyphen and space.
- * @param {string} name
- * @returns {string} Name in title case
- */
-function formatName(name) {
-    let parts = name.trim().split("'");
-
-    for (let i = 0; i < parts.length; i++) {
-        let hyphenParts = parts[i].split("-");
-
-        for (let j = 0; j < hyphenParts.length; j++) {
-            let spaceParts = hyphenParts[j].split(" ");
-
-            for (let k = 0; k < spaceParts.length; k++) {
-                spaceParts[k] = toTitleCase(spaceParts[k]);
-            }
-
-            hyphenParts[j] = spaceParts.join(" ");
-        }
-
-        parts[i] = hyphenParts.join("-");
-    }
-
-    return parts.join("'");
-}
-
-/**
- * Returns user's full name:
- * First name followed by space and last name, both in title case.
- * @returns {string} First and last name separated with space
- */
-function getFullName() {
-    let first = formatName(firstNameField.value);
-    let last = formatName(lastNameField.value);
-
-    return first + " " + last;
-}
-
-/**
- * Returns phone number in format XXX-XXX-XXXX
- * Precondition: phone number passes isPhoneNumberValid check
-*/
-function getPhoneNumber(){
-    let cleaned = phoneNumberField.value.trim();
-    if (cleaned.startsWith("+")) {
-        cleaned = cleaned.slice(1);
-    }
-    cleaned = cleaned.replaceAll(/[\s\-().]/g, "");
-
-    if (cleaned.length === 11 && cleaned.startsWith("1")) {
-        cleaned = cleaned.slice(1);
-    }
-    return cleaned.slice(0, 3) + "-" + cleaned.slice(3, 6) + "-" + cleaned.slice(6)
-}
-/**
- * Normalizes and formats an address line containing unit, apartment, or suite information
- * - Trims leading and trailing whitespace
- * - Deletes multiple spaces into a single space
- * - Capitalizes standard English/French descriptor words to title case
- * - Forces any part containing numbers and letters to uppercase
- * - Forces recognized non-numeric abbreviations to full uppercase (e.g., "ph" -> "PH" for Penthouse).
- * @param {string} unit - Raw unit or apartment input string
- * @returns {string} Normalized unit string, or an empty string if input is falsy
- */
-function capitalizeUnit(unit){
-    if(!unit || typeof unit  !== "string") return ""
-
-    let parts = unit.trim().toLowerCase().split(/\s+/)
-    for(let i = 0; i < parts.length; i++){
-        if(parts[i] === "ph"){
-            parts[i] = parts[i].toUpperCase()
-        } else if(/\d/.test(parts[i])){
-            parts[i] = parts[i].toUpperCase()
-        } else {
-            parts[i] = toTitleCase(parts[i])
-        }
-    }
-    return parts.join(" ").replace(/[,.]/g, "")
-}
-
-
-/**
- * Normalizes and formats the primary street address line (building number, street name, street type, and direction).
- *
- * Rules:
- * - Strips leading and trailing whitespace;
- * - Turns multiple consecutive spaces into a single space
- * - Keeps numeric values untouched
- * - Uppercases any letter following the numbers
- * - Turns street name into title case, keeping hyphens and apostrophes ("ivano-frankivsk" -> "Ivano-Frankivsk")
- * - Standardizes single and double letter directional letters to uppercase
- * - Capitalizes standard street types to title case
- * @param {string} streetAddress - Raw input containing the civic number and street name
- * @returns {string} Standardized street address line, or an empty string if input is null, undefined, or empty.
- */
-function capitalizeStreet(streetAddress){
-    if(!streetAddress || streetAddress === "") return ""
-
-    streetAddress = streetAddress.toLowerCase().replace(/[\s,.]+/g, " ").trim()
-    let parts = streetAddress.split(" ");
-    for (let i = 0; i < parts.length; i ++) {
-        if(/^\d+st$|^\d+nd$|^\d+rd$|^\d+th$/.test(parts[i])){
-            parts[i] = parts[i].toLowerCase()
-        } else if (parts[i].includes("'")) {
-            parts[i] = parts[i].split("'").map(toTitleCase).join("'");
-        } else if (parts[i].includes("-")) {
-            parts[i] = parts[i].split("-").map(toTitleCase).join("-");
-        } else if(/^n$|^ne$|^e$|^se$|^s$|^sw$|^w$|^nw$/.test(parts[i])) {
-            parts[i] = parts[i].toUpperCase()
-        } else if(/\d+/.test(parts[i])){
-            parts[i] = parts[i].toUpperCase()
-        } else {
-            parts[i] = toTitleCase(parts[i])
-        }
-    }
-    return parts.join(" ")
-}
-
-
-/**
- *
- * @param {string} postalCode
- * @returns {string} Standardized postal code in format "A0A A0A"
- */
-function getPostalCode(postalCode){
-    postalCode = postalCode.toUpperCase().replace(/\s+/g, "");
-    return postalCode.slice(0, 3) + " " + postalCode.slice(3 ,postalCode.length)
-}
-
-
-/**
- * Returns a formatted home address line
- * Example with unit: "4200 University Ave, Unit 12|Mississauga, ON L5L 1C6"
- * Example without unit: "4200 University Ave|Mississauga, ON L5L 1C6"
- * Precondition: all fields related to the address must be valid and filled in
- * @returns {string}
- */
-function getHomeAddress() {
-    let streetAddress = capitalizeStreet(streetAddressField.value);
-    let addressLineTwo = capitalizeUnit(addressLine2Field.value.trim());
-    let city = toTitleCase(cityField.value.trim());
-    let province = provinceField.value;
-    let postalCode = getPostalCode(postalCodeField.value);
-
-    let fullStreet = streetAddress;
-    if (addressLineTwo !== "") {
-        fullStreet = streetAddress + ", " + addressLineTwo;
-    }
-
-    return fullStreet + "|" + city + ", " + province + " " + postalCode;
-}
-
-/**
- * @returns {string} HST number trimmed, with all spaces and dashes removed
- */
-function getHSTNumber(){
-    return hstNumberField.value.replaceAll(/\s/g, "").replaceAll("-", "").toUpperCase();
-}
-
-
 function getUserRegistrationData() {
     return {
         "username": emailField.value.trim().toLowerCase(),
         "password": passwordField.value,
-        "phone_number": getPhoneNumber(),
-        "full_name": getFullName(),
-        "home_address": getHomeAddress(),
-        "hst_number": getHSTNumber(),
+        "phone_number": Formatter.getPhoneNumber(phoneNumberField.value),
+        "full_name": Formatter.getFullName(firstNameField.value, lastNameField.value),
+        "home_address": Formatter.getHomeAddress(streetAddressField.value,
+            addressLine2Field.value,
+            cityField.value,
+            provinceField.value,
+            postalCodeField.value),
+        "hst_number": Formatter.getHSTNumber(hstNumberField.value),
         "hourly_rate": parseFloat(hourlyRateField.value)
     }
 }
+
+
 
 function registerUser(){
     attemptedRegister = true
