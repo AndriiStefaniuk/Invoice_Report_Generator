@@ -261,4 +261,89 @@ export class Validator {
         const validHourlyRateRegex = /^\d+(\.\d{1,2})?$/;
         return validHourlyRateRegex.test(hourlyRate);
     }
+
+
+    /**
+     * Parses a "YYYY-MM-DD" string into a local Date object
+     * Validates that the string strictly matches the format and represents a real calendar date
+     * @param {string} dateString Raw value from the date input
+     * @returns {Date|null} Parsed Date object, or null if invalid
+     */
+    static parseIsoDate(dateString) {
+        if (!dateString || typeof dateString !== "string") {
+            return null;
+        }
+
+        const parts = dateString.split("-");
+        if (parts.length !== 3) {
+            return null;
+        }
+
+        const year = Number(parts[0]);
+        const month = Number(parts[1]);
+        const day = Number(parts[2]);
+
+        if (Number.isNaN(year) || Number.isNaN(month) || Number.isNaN(day)) {
+            return null;
+        }
+
+        const parsedDate = new Date(year, month - 1, day);
+        // make sure the Date object didnt self correct (e.g., Feb 30 -> Mar 2)
+        if (parsedDate.getFullYear() !== year ||
+            parsedDate.getMonth() !== month - 1 ||
+            parsedDate.getDate() !== day) {
+            return null;
+        }
+        return parsedDate;
+    }
+
+
+
+    /**
+     * Returns true if the two-week period covering the given date has already ended
+     * (like its Sunday end date is today or earlier)
+     * @param {Date} selectedDate Date object representing the user's selected date
+     * @returns {boolean} True if period end date is not in the future
+     */
+    static isPeriodEnded(selectedDate) {
+        if (!selectedDate || !(selectedDate instanceof Date) || Number.isNaN(selectedDate.getTime())) {
+            return false;
+        }
+
+        const offsetFromMonday = (selectedDate.getDay() + 6) % 7;
+        const periodMonday = new Date(selectedDate.getFullYear(), selectedDate.getMonth(), selectedDate.getDate() - offsetFromMonday);
+        const periodSunday = new Date(periodMonday.getFullYear(), periodMonday.getMonth(), periodMonday.getDate() + 13);
+
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        periodSunday.setHours(0, 0, 0, 0);
+
+        return periodSunday <= today;
+    }
+
+
+
+    /**
+     * Checks whether a weekly hours value is valid:
+     * - non-empty string
+     * - non-negative number
+     * - at most two decimal places
+     * - no more than 168 hours in a week
+     * @param {string} hoursString Raw value from the hours input field
+     * @returns {boolean} True if valid, false otherwise
+     */
+    static isWeeklyHoursValid(hoursString) {
+        if (!hoursString || typeof hoursString !== "string") {
+            return false;
+        }
+
+        const trimmed = hoursString.trim();
+        const validHoursRegex = /^\d+(\.\d{1,2})?$/;
+        if (!validHoursRegex.test(trimmed)) {
+            return false;
+        }
+
+        const hoursValue = parseFloat(trimmed);
+        return hoursValue >= 0 && hoursValue <= 168;
+    }
 }

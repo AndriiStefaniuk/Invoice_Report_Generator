@@ -1,4 +1,5 @@
 import { translations } from "./create-report-theme-language.js";
+import { Validator } from "../validation/validator.js";
 
 const reportStartDateField = document.getElementById("reportStartDate");
 const periodRangeDisplay = document.getElementById("periodRange");
@@ -307,38 +308,11 @@ function formatDateToIso(date) {
 
 
 /**
- * Parses a "YYYY-MM-DD" string into a local Date object
- * @param {string} dateString Raw value from the date input
- * @returns {Date|null} Parsed Date object, or null if invalid
- */
-function parseIsoDate(dateString) {
-    if (!dateString || typeof dateString !== "string") {
-        return null;
-    }
-
-    const parts = dateString.split("-");
-    if (parts.length !== 3) {
-        return null;
-    }
-
-    const year = Number(parts[0]);
-    const month = Number(parts[1]);
-    const day = Number(parts[2]);
-
-    if (Number.isNaN(year) || Number.isNaN(month) || Number.isNaN(day)) {
-        return null;
-    }
-
-    return new Date(year, month - 1, day);
-}
-
-
-/**
  * Calculates the Monday of the selected week and the Sunday two weeks ahead,
  * displays the covered period inside the period summary box.
  */
 function updatePeriodRangeDisplay() {
-    const selectedDate = parseIsoDate(reportStartDateField.value);
+    const selectedDate = Validator.parseIsoDate(reportStartDateField.value);
     if (!selectedDate) {
         periodRangeDisplay.textContent = "-";
         return;
@@ -789,70 +763,11 @@ function removeWorkItem(siteIndex, workIndex) {
 
 
 /**
- * Returns true if the two-week period covering the given date has already ended
- * (Example, its Sunday end date is today or earlier).
- * @param {Date} selectedDate Date object representing the user's selected date
- * @returns {boolean} True if period end date is not in the future
- */
-function isPeriodEnded(selectedDate) {
-    if (!selectedDate) {
-        return false;
-    }
-
-    const offsetFromMonday = (selectedDate.getDay() + 6) % 7;
-    const periodMonday = new Date(
-        selectedDate.getFullYear(),
-        selectedDate.getMonth(),
-        selectedDate.getDate() - offsetFromMonday
-    );
-    const periodSunday = new Date(
-        periodMonday.getFullYear(),
-        periodMonday.getMonth(),
-        periodMonday.getDate() + 13
-    );
-
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    periodSunday.setHours(0, 0, 0, 0);
-
-    return periodSunday <= today;
-}
-
-/**
- * Checks whether a weekly hours value is valid:
- *      non-empty string
- *      non-negative number
- *      at most two decimal places
- *      no more than 168 hours in a week
- * @param {string} hoursString  Raw value from the hours input field
- * @returns {boolean} True if valid, false otherwise
- */
-function isWeeklyHoursValid(hoursString) {
-    if (!hoursString || typeof hoursString !== "string") {
-        return false;
-    }
-
-    const trimmed = hoursString.trim();
-    const validHoursRegex = /^\d+(\.\d{1,2})?$/;
-    if (!validHoursRegex.test(trimmed)) {
-        return false;
-    }
-
-    const hoursValue = parseFloat(trimmed);
-    if (hoursValue < 0 || hoursValue > 168) {
-        return false;
-    }
-
-    return true;
-}
-
-
-/**
  * Returns true if all required fields in the report form are filled in.
  * @returns {boolean} True if date, at least one site with work, and both hours fields are filled
  */
 function isFormFilled() {
-    if (!parseIsoDate(reportStartDateField.value)) {
+    if (!Validator.parseIsoDate(reportStartDateField.value)) {
         return false;
     }
 
@@ -913,14 +828,14 @@ function generateReport() {
     attemptedGenerate = true;
     renderSites();
 
-    const selectedDate = parseIsoDate(reportStartDateField.value);
+    const selectedDate = Validator.parseIsoDate(reportStartDateField.value);
     if (!selectedDate) {
         reportStartDateField.focus();
         showFormError("errorInvalidDate");
         return;
     }
 
-    if (!isPeriodEnded(selectedDate)) {
+    if (!Validator.isPeriodEnded(selectedDate)) {
         reportStartDateField.focus();
         showFormError("errorPeriodNotEnded");
         return;
@@ -940,13 +855,13 @@ function generateReport() {
         }
     }
 
-    if (!isWeeklyHoursValid(weekOneHoursField.value)) {
+    if (!Validator.isWeeklyHoursValid(weekOneHoursField.value)) {
         weekOneHoursField.focus();
         showFormError("errorInvalidWeekOneHours");
         return;
     }
 
-    if (!isWeeklyHoursValid(weekTwoHoursField.value)) {
+    if (!Validator.isWeeklyHoursValid(weekTwoHoursField.value)) {
         weekTwoHoursField.focus();
         showFormError("errorInvalidWeekTwoHours");
         return;

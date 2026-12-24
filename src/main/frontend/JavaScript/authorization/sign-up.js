@@ -1,5 +1,5 @@
 import { errorMessages } from './error-messages.js';
-import { Validator } from './validator.js';
+import { Validator } from "../validation/validator.js";
 
 const firstNameField = document.getElementById("firstName")
 const lastNameField = document.getElementById("lastName")
