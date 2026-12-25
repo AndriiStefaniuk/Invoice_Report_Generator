@@ -1,6 +1,7 @@
 import { settingsErrorMessages } from './settings-error-messages.js';
 import { Validator } from '../validation/validator.js';
 import { Formatter } from '../validation/formatter.js';
+import { SessionManager } from '../session/session-manager.js';
 
 const fullNameField = document.getElementById("fullName");
 const phoneNumberField = document.getElementById("phoneNumber");
@@ -38,6 +39,8 @@ const addressFields = [
 
 // initialize page listeners once dom is ready
 document.addEventListener('DOMContentLoaded', () => {
+    loadUserSettings();
+
     document.getElementById("btnEditProfile").addEventListener("click", () => toggleEdit("profile"));
     document.getElementById("btnEditBilling").addEventListener("click", () => toggleEdit("billing"));
     saveButton.addEventListener("click", saveChanges);
@@ -48,8 +51,26 @@ document.addEventListener('DOMContentLoaded', () => {
 
 
 /**
- - Enables editing the inputs belonging to the requested section
- - @param {string} sectionName - Identifier of section to unlock ('profile' or 'billing')
+ * Fetches user settings from SessionManager and populates the form fields
+ */
+function loadUserSettings() {
+    const settings = SessionManager.getUserSettings();
+    if (!settings) return;
+
+    fullNameField.value = settings.full_name || "";
+    phoneNumberField.value = settings.phone_number || "";
+    homeAddressField.value = (settings.home_address || "").replace("|", "\n");
+
+    const hstRaw = settings.hst_number || "";
+    hstNumberField.value = hstRaw.length > 9 ? hstRaw.slice(0, 9) + " " + hstRaw.slice(9) : hstRaw;
+
+    hourlyRateField.value = typeof settings.hourly_rate === "number" ? settings.hourly_rate.toFixed(2) : "";
+}
+
+
+/**
+ * Enables editing the inputs belonging to the requested section
+ * @param {string} sectionName - Identifier of section to unlock ('profile' or 'billing')
  */
 function toggleEdit(sectionName) {
     let targetFieldIds = [];
@@ -77,8 +98,8 @@ function toggleEdit(sectionName) {
 
 
 /**
- - Prevents invalid input on the hourly rate field by checking `beforeinput` and `input`
- - Blocks any input that would result in more than two decimal places or invalid characters
+ * Prevents invalid input on the hourly rate field by checking `beforeinput` and `input`
+ * Blocks any input that would result in more than two decimal places or invalid characters
  */
 function addHourlyRateListener() {
     // block invalid keystrokes before they appear
@@ -116,7 +137,7 @@ function addHourlyRateListener() {
 
 
 /**
- - Binds input, change, and keyboard navigation listeners to all form and address fields
+ * Binds input, change, and keyboard navigation listeners to all form and address fields
  */
 function addEventListeners() {
     // main profile and billing fields
@@ -164,9 +185,9 @@ function addEventListeners() {
 
 
 /**
- - Highlights the fieldset border red and shows a localized error message below it
- - @param {HTMLElement} inputElement The input, select, or textarea element to highlight
- - @param {string} errorKey The error key from the dictionary
+ * Highlights the fieldset border red and shows a localized error message below it
+ * @param {HTMLElement} inputElement The input, select, or textarea element to highlight
+ * @param {string} errorKey The error key from the dictionary
  */
 function markFieldError(inputElement, errorKey) {
     if (!inputElement) return;
@@ -199,8 +220,8 @@ function markFieldError(inputElement, errorKey) {
 
 
 /**
- - Removes the red error border and error message label for a field if present
- - @param {HTMLElement} htmlElement The input, select, or textarea element to clear
+ * Removes the red error border and error message label for a field if present
+ * @param {HTMLElement} htmlElement The input, select, or textarea element to clear
  */
 function removeMarkFieldError(htmlElement) {
     if (!htmlElement) return;
@@ -219,8 +240,8 @@ function removeMarkFieldError(htmlElement) {
 
 
 /**
- - Checks whether the user entered text into any of the separate address edit fields
- - @returns {boolean}
+ * Checks whether the user entered text into any of the separate address edit fields
+ * @returns {boolean}
  */
 function hasAddressEditInput() {
     for (let i = 0; i < addressFields.length; i++) {
@@ -233,7 +254,7 @@ function hasAddressEditInput() {
 
 
 /**
- - Clears the separate address edit inputs, removes error marks, and hides the section
+ * Clears the separate address edit inputs, removes error marks, and hides the section
  */
 function closeAddressEditSection() {
     for (let i = 0; i < addressFields.length; i++) {
@@ -245,8 +266,8 @@ function closeAddressEditSection() {
 
 
 /**
- - Validates all separate address edit fields and marks any invalid entries
- - @returns {boolean}
+ * Validates all separate address edit fields and marks any invalid entries
+ * @returns {boolean}
  */
 function areAddressFieldsValid() {
     let valid = true;
@@ -296,77 +317,105 @@ function areAddressFieldsValid() {
 
 
 /**
- - Validates all settings fields, normalizes values, locks fields back to read-only,
- - hides the address edit section, and hides the save button if all checks pass
+ * Validates all settings fields, normalizes values, locks fields back to read-only,
+ * hides the address edit section, and hides the save button if all checks pass
  */
 function saveChanges() {
     attemptedSave = true;
     let readyToSave = true;
 
+    const isEditingProfile = !fullNameField.hasAttribute("readonly") || !phoneNumberField.hasAttribute("readonly");
+    const isEditingBilling = !hstNumberField.hasAttribute("readonly") || !hourlyRateField.hasAttribute("readonly");
     const isEditingAddress = addressEditSection.classList.contains("open");
     const isUpdatingAddress = isEditingAddress && hasAddressEditInput();
 
-    // validate main fields
-    if (!Validator.isHourlyRateValid(hourlyRateField.value)) {
-        readyToSave = false;
-        hourlyRateField.focus();
-        markFieldError(hourlyRateField, "invalidHourlyRate");
+    // validate billing fields only if billing section is unlocked
+    if (isEditingBilling) {
+        if (hourlyRateField.value.trim() === "") {
+            readyToSave = false;
+            hourlyRateField.focus();
+            markFieldError(hourlyRateField, "required");
+        } else if (!Validator.isHourlyRateValid(hourlyRateField.value)) {
+            readyToSave = false;
+            hourlyRateField.focus();
+            markFieldError(hourlyRateField, "invalidHourlyRate");
+        }
+
+        if (hstNumberField.value.trim() === "") {
+            readyToSave = false;
+            hstNumberField.focus();
+            markFieldError(hstNumberField, "required");
+        } else if (!Validator.isHSTValid(hstNumberField.value)) {
+            readyToSave = false;
+            hstNumberField.focus();
+            markFieldError(hstNumberField, "invalidHstNumber");
+        }
     }
 
-    if (!Validator.isHSTValid(hstNumberField.value)) {
-        readyToSave = false;
-        hstNumberField.focus();
-        markFieldError(hstNumberField, "invalidHstNumber");
-    }
-
+    // validate address fields only if user entered something in the open address editor
     if (isUpdatingAddress && !areAddressFieldsValid()) {
         readyToSave = false;
     }
 
-    if (!Validator.isPhoneNumberValid(phoneNumberField.value)) {
-        readyToSave = false;
-        phoneNumberField.focus();
-        markFieldError(phoneNumberField, "invalidPhoneNumber");
-    }
-
-    if (!Validator.isFullNameValid(fullNameField.value)) {
-        readyToSave = false;
-        fullNameField.focus();
-        markFieldError(fullNameField, "invalidFullName");
-    }
-
-    // mark any empty main fields as required
-    for (let i = 0; i < inputFields.length; i++) {
-        if (inputFields[i].value.trim() === "") {
+    // validate profile fields only if profile section is unlocked
+    if (isEditingProfile) {
+        if (!isUpdatingAddress && homeAddressField.value.trim() === "") {
             readyToSave = false;
-            markFieldError(inputFields[i], "required");
+            markFieldError(homeAddressField, "required");
+        }
+
+        if (phoneNumberField.value.trim() === "") {
+            readyToSave = false;
+            phoneNumberField.focus();
+            markFieldError(phoneNumberField, "required");
+        } else if (!Validator.isPhoneNumberValid(phoneNumberField.value)) {
+            readyToSave = false;
+            phoneNumberField.focus();
+            markFieldError(phoneNumberField, "invalidPhoneNumber");
+        }
+
+        if (fullNameField.value.trim() === "") {
+            readyToSave = false;
+            fullNameField.focus();
+            markFieldError(fullNameField, "required");
+        } else if (!Validator.isFullNameValid(fullNameField.value)) {
+            readyToSave = false;
+            fullNameField.focus();
+            markFieldError(fullNameField, "invalidFullName");
         }
     }
 
     if (!readyToSave) return;
 
+    // keep existing session values for sections that were not edited
+    const currentSettings = SessionManager.getUserSettings() || {};
+
     // build normalized settings object
-    const hstClean = Formatter.getHSTNumber(hstNumberField.value);
+    const hstClean = isEditingBilling ? Formatter.getHSTNumber(hstNumberField.value) : (currentSettings.hst_number || "");
+
     const updatedSettings = {
-        "full_name": Formatter.toTitleCase(fullNameField.value),
-        "phone_number": Formatter.getPhoneNumber(phoneNumberField.value),
+        "username": currentSettings.username || "",
+        "full_name": isEditingProfile ? Formatter.toTitleCase(fullNameField.value) : (currentSettings.full_name || ""),
+        "phone_number": isEditingProfile ? Formatter.getPhoneNumber(phoneNumberField.value) : (currentSettings.phone_number || ""),
         "home_address": isUpdatingAddress
-            ? Formatter.getHomeAddress(
-                streetAddressField.value,
+            ? Formatter.getHomeAddress(streetAddressField.value,
                 addressLine2Field.value,
                 cityField.value,
                 provinceField.value.toUpperCase(),
                 postalCodeField.value)
-            : homeAddressField.value.trim().replace("\n", "|"),
+            : (currentSettings.home_address || homeAddressField.value.trim().replace("\n", "|")),
         "hst_number": hstClean,
-        "hourly_rate": parseFloat(hourlyRateField.value)
+        "hourly_rate": isEditingBilling ? parseFloat(hourlyRateField.value) : currentSettings.hourly_rate
     };
+
+    // TODO update cached settings in session storage (send updatedSettings to server and call setUserSettings() after server confirmation)
+    SessionManager.setUserSettings(updatedSettings);
 
     // update displayed values on the page
     fullNameField.value = updatedSettings["full_name"];
     phoneNumberField.value = updatedSettings["phone_number"];
-    hstNumberField.value = hstClean.slice(0, 9) + " " + hstClean.slice(9);
-    hourlyRateField.value = updatedSettings["hourly_rate"].toFixed(2);
+    hstNumberField.value = hstClean.length > 9 ? hstClean.slice(0, 9) + " " + hstClean.slice(9) : hstClean;
+    hourlyRateField.value = typeof updatedSettings["hourly_rate"] === "number" ? updatedSettings["hourly_rate"].toFixed(2) : "";
     homeAddressField.value = updatedSettings["home_address"].replace("|", "\n");
 
     // lock all fields back to read-only and reset ui state
@@ -385,5 +434,4 @@ function saveChanges() {
 
     attemptedSave = false;
     saveButton.style.display = "none";
-    console.log(updatedSettings);
 }
