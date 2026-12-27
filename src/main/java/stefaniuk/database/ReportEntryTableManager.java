@@ -236,7 +236,7 @@ public class ReportEntryTableManager {
             throw new IllegalArgumentException("ReportEntryTableManager -> getAllReportList(): invalid userId = " + userId);
         }
 
-        String sql = "SELECT * FROM report_entries WHERE user_id = ?";
+        String sql = "SELECT * FROM report_entries WHERE user_id = ? ORDER BY period_start_date DESC";
         try(PreparedStatement preparedStatement = connection.prepareStatement(sql)){
             preparedStatement.setInt(1, userId);
 

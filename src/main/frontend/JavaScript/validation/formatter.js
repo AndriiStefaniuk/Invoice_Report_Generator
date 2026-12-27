@@ -320,4 +320,127 @@ export class Formatter {
             "second_week_hours": parseFloat(String(secondWeekHours).trim())
         };
     }
+
+
+    /**
+     * Formats the first week (Monday–Sunday) date range of a two-week report period
+     * Returns "Month Day - Month Day" for English, or "Day Month - Day Month" for other languages
+     * @param {string} periodStartDate Start date of the two week report period (must be a Monday) in "YYYY-MM-DD" format
+     * @param {string} language Active language code ("en", "fr", or "uk")
+     * @param {Object} months Dictionary mapping "1"..."12" to short month names
+     * @returns {string} Formatted date range, or "" if inputs are invalid
+     */
+    static getFirstWeekRange(months, periodStartDate, language) {
+        if (!months || !periodStartDate) return "";
+
+        const parts = periodStartDate.split("-");
+        const year = parts[0];
+        const month = parts[1];
+        const day = parts[2];
+
+        if (!year || !month || !day) return "";
+
+        const start = new Date(Number(year), Number(month) - 1, Number(day));
+        const end = new Date(start);
+        end.setDate(end.getDate() + 6);
+
+        const startMonthKey = String(start.getMonth() + 1);
+        const endMonthKey = String(end.getMonth() + 1);
+        const startDay = start.getDate();
+        const endDay = end.getDate();
+
+        if (language === "en") {
+            return `${months[startMonthKey]} ${startDay} - ${months[endMonthKey]} ${endDay}`;
+        } else {
+            return `${startDay} ${months[startMonthKey]} - ${endDay} ${months[endMonthKey]}`;
+        }
+    }
+
+
+
+    /**
+     * Formats the second week (Monday–Sunday) date range of a two-week report period
+     * Returns "Month Day - Month Day" for English, or "Day Month - Day Month" for other languages
+     * @param {Object} months Dictionary mapping "1"..."12" to short month names
+     * @param {string} periodStartDate Start date of the two-week report period (must be a Monday) in "YYYY-MM-DD" format
+     * @param {string} language Active language code ("en", "fr", or "uk")
+     * @returns {string} Formatted date range, or "" if inputs are invalid
+     */
+    static getSecondWeekRange(months, periodStartDate, language) {
+        if (!months || !periodStartDate) return "";
+
+        const parts = periodStartDate.split("-");
+        const year = parts[0];
+        const month = parts[1];
+        const day = parts[2];
+
+        if (!year || !month || !day) return "";
+
+        const start = new Date(Number(year), Number(month) - 1, Number(day));
+        start.setDate(start.getDate() + 7);
+
+        const end = new Date(start);
+        end.setDate(end.getDate() + 6);
+
+        const startMonthKey = String(start.getMonth() + 1);
+        const endMonthKey = String(end.getMonth() + 1);
+        const startDay = start.getDate();
+        const endDay = end.getDate();
+
+        if (language === "en") {
+            return `${months[startMonthKey]} ${startDay} - ${months[endMonthKey]} ${endDay}`;
+        } else {
+            return `${startDay} ${months[startMonthKey]} - ${endDay} ${months[endMonthKey]}`;
+        }
+    }
+
+
+    /**
+     * Formats a numeric string as a USD string with commas  ("1234.56" -> "$1,234.56")
+     * @param {string} amount String object representing the numeric amount
+     * @returns {string} formatted string, or an empty string if invalid
+     */
+    static getFormatedTotalEarned(amount){
+        if(typeof(amount) !== "string" || !amount) return ""
+
+        const parts = amount.split(".")
+
+        if(parts.length > 2) return ""
+
+        let wholePart = parts[0]
+        let formatedWhole = ""
+
+        while (wholePart.length > 3){
+            formatedWhole = "," + wholePart.slice(wholePart.length - 3 ,wholePart.length) + formatedWhole
+            wholePart = wholePart.slice(0, wholePart.length - 3)
+        }
+        formatedWhole = wholePart + formatedWhole
+
+        return parts.length > 1 ? "$" + formatedWhole + "." + parts[1] : "$" + formatedWhole
+    }
+
+
+    /**
+     * Formats an ISO date string (YYYY-MM-DD) into a display string
+     * @param {Object<string, string>} months Mapping of month numbers (1-12) to month names
+     * @param {string} periodStartDate The ISO date string to format
+     * @param {string} language The active language code (such as "en", "fr", "uk").
+     * @returns {string} The formatted date string, or an empty string if invalid
+     */
+    static formatIsoToDisplayDate(months, periodStartDate, language){
+        if (!months || !periodStartDate) return "";
+
+        const parts = periodStartDate.split("-");
+        const year = Number(parts[0]);
+        const month = Number(parts[1]);
+        const day = Number(parts[2]);
+
+        if (!year || !month || !day || Number.isNaN(year) || Number.isNaN(month) || Number.isNaN(day)) return "";
+
+        if (language === "en") {
+            return `${months[month]} ${day}, ${year}`;
+        } else {
+            return `${day} ${months[month]} ${year}`;
+        }
+    }
 }

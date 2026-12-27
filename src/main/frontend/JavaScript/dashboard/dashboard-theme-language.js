@@ -9,7 +9,6 @@ const translations = {
     en: {
         pageTitle: "Dashboard - Chuhax",
         heading: "Dashboard",
-        greeting: "Hello, User!",
         btnHistory: "View Report History",
         descHistory: "Browse and review past work hours and generated logs.",
         btnSettings: "Manage App Settings",
@@ -22,7 +21,6 @@ const translations = {
     fr: {
         pageTitle: "Tableau de bord - Chuhax",
         heading: "Tableau de bord",
-        greeting: "Bonjour, Utilisateur !",
         btnHistory: "Historique des rapports",
         descHistory: "Consultez vos heures de travail passées et vos journaux.",
         btnSettings: "Paramètres de l'application",
@@ -35,7 +33,6 @@ const translations = {
     uk: {
         pageTitle: "Панель керування - Chuhax",
         heading: "Панель керування",
-        greeting: "Вітаємо, Користувачу!",
         btnHistory: "Історія звітів",
         descHistory: "Переглядайте робочі години та збережені звіти.",
         btnSettings: "Налаштування додатку",

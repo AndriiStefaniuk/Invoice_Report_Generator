@@ -53,6 +53,10 @@
       box-sizing: border-box;
     }
 
+    [hidden] {
+      display: none !important;
+    }
+
     body {
       margin: 0;
       padding: 0;
@@ -170,15 +174,66 @@
       gap: 20px;
     }
 
+    /* Report Details Wrapper */
+    #reportDetailsContainer {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    /* Empty State Card */
+    .empty-state {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 40px 24px;
+      gap: 14px;
+    }
+
+    .empty-icon {
+      width: 64px;
+      height: 64px;
+      color: var(--text-muted);
+      opacity: 0.85;
+    }
+
+    .empty-title {
+      font-size: 18px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .empty-subtitle {
+      margin: 0;
+      font-size: 15px;
+      color: var(--text-muted);
+      line-height: 1.4;
+    }
+
     /* Date Range Navigator */
     .date-navigator {
-      display: flex;
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
       align-items: center;
-      justify-content: space-between;
       background-color: var(--card-bg);
       border: 1px solid var(--border-color);
       border-radius: 30px;
       padding: 6px 14px;
+      gap: 8px;
+    }
+
+    #btnPrevReport {
+      grid-column: 1;
+      justify-self: start;
+    }
+
+    #btnNextReport {
+      grid-column: 3;
+      justify-self: end;
     }
 
     .nav-arrow {
@@ -202,6 +257,8 @@
     }
 
     .date-range-text {
+      grid-column: 2;
+      text-align: center;
       font-size: 15px;
       font-weight: 700;
       letter-spacing: 0.5px;
@@ -225,14 +282,24 @@
       margin-bottom: 12px;
     }
 
-    /* Site Addresses */
+    /* Site Addresses & Work Done Display */
     .site-list {
       list-style: none;
       padding: 0;
       margin: 0;
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 12px;
+    }
+
+    .site-block {
+      border-bottom: 1px solid var(--border-light);
+      padding-bottom: 10px;
+    }
+
+    .site-block:last-child {
+      border-bottom: none;
+      padding-bottom: 0;
     }
 
     .site-item {
@@ -240,12 +307,23 @@
       align-items: center;
       gap: 10px;
       font-size: 15px;
-      font-weight: 500;
+      font-weight: 600;
     }
 
     .site-pin {
       font-size: 14px;
       opacity: 0.8;
+    }
+
+    .site-work-list {
+      list-style: disc;
+      margin: 6px 0 0 28px;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      color: var(--text-muted);
+      font-size: 14px;
     }
 
     /* Work Breakdown */
@@ -302,6 +380,58 @@
     .total-amount {
       font-size: 26px;
       font-weight: 800;
+    }
+
+    /* Bottom Action Buttons */
+    .btn-edit-report {
+      width: 100%;
+      padding: 16px;
+      background-color: transparent;
+      color: var(--primary-blue);
+      border: 1px solid var(--primary-blue);
+      font-size: 14px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      border-radius: 28px;
+      cursor: pointer;
+      transition: background-color 0.2s ease, transform 0.1s ease;
+      text-align: center;
+    }
+
+    .btn-edit-report:hover {
+      background-color: var(--accent-pill);
+    }
+
+    .btn-edit-report:active {
+      transform: translateY(2px);
+    }
+
+    .btn-save {
+      width: 100%;
+      padding: 16px;
+      background-color: var(--btn-download-bg);
+      color: var(--btn-download-text);
+      border: 1px solid var(--btn-download-border);
+      font-size: 14px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      border-radius: 28px;
+      cursor: pointer;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.15);
+      transition: background-color 0.2s ease, transform 0.1s ease, border-color 0.2s ease;
+      display: none;
+      text-align: center;
+    }
+
+    .btn-save:hover {
+      background-color: var(--btn-download-hover-bg);
+      border-color: var(--primary-blue);
+    }
+
+    .btn-save:active {
+      transform: translateY(2px);
     }
 
     /* Download Action Button */
@@ -409,61 +539,90 @@
 
   <main class="content">
 
-    <!-- Date Range Switcher -->
-    <div class="date-navigator">
-      <button type="button" class="nav-arrow" id="btnPrevReport" aria-label="Previous Report">&larr;</button>
-      <div class="date-range-text" id="reportDateRange"></div>
-      <button type="button" class="nav-arrow" id="btnNextReport" aria-label="Next Report">&rarr;</button>
-    </div>
-
-    <!-- Site Addresses Card -->
-    <div class="report-card">
-      <div class="section-label" data-translate="sitesHeader">Site Address(es)</div>
-      <ul class="site-list" id="siteAddressesList">
-        <!-- Rendered dynamically -->
-      </ul>
-    </div>
-
-    <!-- Hours Breakdown Card -->
-    <div class="report-card">
-      <div class="section-label" data-translate="hoursHeader">Hours Worked</div>
-
-      <div class="breakdown-row">
-        <div>
-          <div class="breakdown-title" data-translate="week1Label">Week 1</div>
-          <div class="breakdown-dates" id="week1DateRange"></div>
-        </div>
-        <div class="breakdown-hours"><span id="week1HoursVal">0</span> <span data-translate="unitHours">Hours</span></div>
-      </div>
-
-      <div class="breakdown-row">
-        <div>
-          <div class="breakdown-title" data-translate="week2Label">Week 2</div>
-          <div class="breakdown-dates" id="week2DateRange"></div>
-        </div>
-        <div class="breakdown-hours"><span id="week2HoursVal">0</span> <span data-translate="unitHours">Hours</span></div>
-      </div>
-    </div>
-
-    <!-- Total Earned Card -->
-    <div class="total-banner">
-      <div class="total-title" data-translate="totalEarnedHeader">Total Earned</div>
-      <div class="total-amount" id="totalEarnedVal">$0.00</div>
-    </div>
-
-    <!-- Action Button with Vector SVG -->
-    <button type="button" class="btn-download" id="downloadReportBtn">
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-        <polyline points="7 10 12 15 17 10"/>
-        <line x1="12" y1="15" x2="12" y2="3"/>
+    <!-- Empty State Card (shown when there are no reports) -->
+    <div class="report-card empty-state" id="emptyReportsState" hidden>
+      <svg class="empty-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+        <polyline points="14 2 14 8 20 8"/>
+        <line x1="9" y1="15" x2="15" y2="15"/>
       </svg>
-      <span data-translate="btnDownload">Download Report (.xlsx)</span>
-    </button>
+      <div class="empty-title" data-translate="noReportsTitle">No Reports Yet</div>
+      <p class="empty-subtitle" data-translate="noReportsSubtitle">Your submitted reports will appear here.</p>
+    </div>
+
+    <!-- Active Report Details Container -->
+    <div id="reportDetailsContainer">
+
+      <!-- Date Range Switcher -->
+      <div class="date-navigator">
+        <button type="button" class="nav-arrow" id="btnPrevReport" aria-label="Previous Report">&larr;</button>
+        <div class="date-range-text" id="reportDateRange">
+          <span id="reportPeriodStartDate"></span>
+          <span class="date-range-separator">&ndash;</span>
+          <span id="reportPeriodEndDate"></span>
+        </div>
+        <button type="button" class="nav-arrow" id="btnNextReport" aria-label="Next Report">&rarr;</button>
+      </div>
+
+      <!-- Sites & Work Done Card -->
+      <div class="report-card">
+        <div class="section-label" data-translate="sitesHeader">Sites & Work Done</div>
+        <ul class="site-list" id="siteAddressesList">
+        </ul>
+      </div>
+
+      <!-- Hours Breakdown Card -->
+      <div class="report-card">
+        <div class="section-label" data-translate="hoursHeader">Hours Worked</div>
+
+        <div class="breakdown-row">
+          <div>
+            <div class="breakdown-title" data-translate="week1Label">Week 1</div>
+            <div class="breakdown-dates" id="week1DateRange"></div>
+          </div>
+          <div class="breakdown-hours">
+            <span id="week1HoursVal"></span>
+            <span data-translate="unitHours">Hours</span>
+          </div>
+        </div>
+
+        <div class="breakdown-row">
+          <div>
+            <div class="breakdown-title" data-translate="week2Label">Week 2</div>
+            <div class="breakdown-dates" id="week2DateRange"></div>
+          </div>
+          <div class="breakdown-hours">
+            <span id="week2HoursVal"></span>
+            <span data-translate="unitHours">Hours</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Total Earned Card -->
+      <div class="total-banner">
+        <div class="total-title" data-translate="totalEarnedHeader">Total Earned</div>
+        <div class="total-amount" id="totalEarnedVal"></div>
+      </div>
+
+      <!-- Edit Report Button -->
+      <button type="button" class="btn-edit-report" id="editReportBtn" data-translate="btnEditReport">Edit Report</button>
+
+      <!-- Action Button with Vector SVG -->
+      <button type="button" class="btn-download" id="downloadReportBtn">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+          <polyline points="7 10 12 15 17 10"/>
+          <line x1="12" y1="15" x2="12" y2="3"/>
+        </svg>
+        <span data-translate="btnDownload">Download Report (.xlsx)</span>
+      </button>
+
+    </div>
 
   </main>
 </div>
 
 <script type="module" src="../JavaScript/reports/previous-reports-themes-language.js"></script>
+<script type="module" src="../JavaScript/reports/previous-reports.js"></script>
 </body>
 </html>
