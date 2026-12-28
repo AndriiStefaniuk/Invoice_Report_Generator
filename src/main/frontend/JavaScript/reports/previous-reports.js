@@ -29,6 +29,8 @@ document.addEventListener("DOMContentLoaded", event => {
         return
     }
 
+    editReportButton.addEventListener("click", handleEditReport);
+
     sortPastReportsByDate(reportsArray);
     currentReportIndex = reportsArray.length - 1 // start at the newest report
     renderCurrentReport()
@@ -150,6 +152,18 @@ function renderWeekRanges(language = getSelectedLanguage()) {
 
     periodEndDateField.textContent = Formatter.formatIsoToDisplayDate(
         monthsDict, currentReport.period_end_date, language)
+}
+
+
+/**
+ * Stores the currently displayed report in sessionStorage and moves to the editing page
+ */
+function handleEditReport() {
+    if (!reportsArray || reportsArray.length === 0) return;
+
+    const currentReport = reportsArray[currentReportIndex];
+    SessionManager.setEditingReport(currentReport);
+    window.location.href = "edit-report.html";
 }
 
 

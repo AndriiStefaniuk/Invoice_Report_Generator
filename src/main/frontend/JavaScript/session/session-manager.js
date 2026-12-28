@@ -1,5 +1,6 @@
 const USER_SETTINGS_KEY = "user_settings";
 const PAST_REPORTS_KEY = "past_reports";
+const EDITING_REPORT_KEY = "editing_report";
 
 /**
  * Manages client side session state stored in sessionStorage
@@ -136,6 +137,52 @@ export class SessionManager {
     static clearSession() {
         sessionStorage.removeItem(USER_SETTINGS_KEY);
         sessionStorage.removeItem(PAST_REPORTS_KEY);
+    }
+
+    /**
+     * Returns the report object currently being edited
+     * Returns null if missing or if stored JSON is invalid
+     * @returns {Object|null} report object being edited, or null
+     */
+    static getEditingReport() {
+        try {
+            const raw = sessionStorage.getItem(EDITING_REPORT_KEY);
+            if (!raw) {
+                return null;
+            }
+            const parsed = JSON.parse(raw);
+            return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : null;
+        } catch {
+            return null;
+        }
+    }
+
+
+    /**
+     * Saves the report object currently being edited as JSON
+     * Ignores if input is not a plain object
+     * @param {Object} report report object matching the server's OutgoingReportDataDto
+     */
+    static setEditingReport(report) {
+        if (!report || typeof report !== "object" || Array.isArray(report)) {
+            return;
+        }
+        sessionStorage.setItem(EDITING_REPORT_KEY, JSON.stringify(report));
+    }
+
+
+    /**
+     * Removes cached past reports from sessionStorage.
+     */
+    static clearPastReports() {
+        sessionStorage.removeItem(PAST_REPORTS_KEY);
+    }
+
+    /**
+     * Removes the editing report entry from sessionStorage
+     */
+    static clearEditingReport() {
+        sessionStorage.removeItem(EDITING_REPORT_KEY);
     }
 }
 
