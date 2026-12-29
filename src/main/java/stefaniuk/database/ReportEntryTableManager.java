@@ -8,6 +8,7 @@ import stefaniuk.data.OutgoingReportDataDto;
 import stefaniuk.data.SiteWorkDto;
 import stefaniuk.exceptions.ReportOverlapException;
 
+import javax.sql.DataSource;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.sql.*;
@@ -21,11 +22,12 @@ import java.util.List;
  */
 public class ReportEntryTableManager {
 
-    private Connection connection;
+    private final DataSource dataSource;
     private static final ObjectMapper objectMapper = new ObjectMapper();
+    private static final int REPORT_SAVE_LOCK_NAMESPACE = 9999;
 
-    public ReportEntryTableManager(Connection connection) {
-        this.connection = connection;
+    public ReportEntryTableManager(DataSource dataSource) {
+        this.dataSource = dataSource;
     }
 
 
@@ -34,45 +36,90 @@ public class ReportEntryTableManager {
      * @param userID int object representing user who sends the request to save the report
      * @param reportData populated IncomingReportDataDto object representing data set by user
      * @param hourlyRate double object representing the hourly rate of worker
-     * @throws IllegalArgumentException if reportData contains periodStartDate overlapping with existing reports
-     * @throws ReportOverlapException if reportData contains periodStartDate overlapping with existing report
-     * @throws RuntimeException when SQL fails
+     * @throws IllegalArgumentException if reportData or its periodStartDate is null
+     * @throws ReportOverlapException if the period ends in the future, overlaps with an existing report, or violates the unique constraint
+     * @throws RuntimeException when SQL or JSON serialization fails
      */
-    public void saveReportData(int userID, IncomingReportDataDto reportData, double hourlyRate){
-        checkConnectionValidity("saveReportData");
-
+    public void saveReportData(int userID, IncomingReportDataDto reportData, double hourlyRate) {
         if (reportData == null || reportData.getPeriodStartDate() == null) {
             throw new IllegalArgumentException("ReportEntryTableManager -> saveReportData(): " +
                     "Report data and period start date must not be null");
         }
 
-        // check if the report period is valid
         LocalDate reportPeriodStart = calculatePeriodStartDate(reportData.getPeriodStartDate());
-        if(!isRangeValid(userID, reportPeriodStart)){
+
+        // stops before opening a DB connection if the period ends in the future
+        if (reportPeriodStart.plusDays(13).isAfter(LocalDate.now())) {
             throw new ReportOverlapException("ReportEntryTableManager -> saveReportData(): " +
-                    "Invalid report period (part of period is covered by other report(s)) ");
+                    "Invalid report period (period ends in the future)");
         }
-        String sql = "INSERT INTO report_entries (user_id, period_start_date, sites, first_week_hours, second_week_hours, amount) " +
+
+        // PostgreSQL transaction-scoped advisory lock
+        // blocks concurrent saves for the same user without affecting others
+        // creates a lock based on two integers (namespace, userId)
+        String lockSql = "SELECT pg_advisory_xact_lock(?, ?)";
+        String overlapSql = "SELECT 1 FROM report_entries " +
+                "WHERE user_id = ? AND period_start_date IN (?, ?, ?) LIMIT 1";
+        String insertSql = "INSERT INTO report_entries " +
+                "(user_id, period_start_date, sites, first_week_hours, second_week_hours, amount) " +
                 "VALUES (?, ?, ?::jsonb, ?, ?, ?)";
 
-        try(PreparedStatement preparedStatement = connection.prepareStatement(sql)){
-            // fills in ? placeholders in sql String with values
-            preparedStatement.setInt(1, userID);
+        try (Connection connection = dataSource.getConnection()) {
+            // start a manual transaction so the lock, overlap check, and insert succeed or fail together
+            connection.setAutoCommit(false);
 
-            // converts raw user-selected day (like Friday) to be the Monday of the same week (proper start of report period)
-            preparedStatement.setDate(2, Date.valueOf(reportPeriodStart));
+            try {
+                // lock saves for this specific user until commit/rollback
+                try (PreparedStatement lockStatement = connection.prepareStatement(lockSql)) {
+                    lockStatement.setInt(1, REPORT_SAVE_LOCK_NAMESPACE);
+                    lockStatement.setInt(2, userID);
+                    lockStatement.execute();
+                }
 
-            // Serialize List<SiteWorkDto> to a JSON string for the jsonb column
-            String sitesJson = (reportData.getSites() == null) ? "[]" : objectMapper.writeValueAsString(reportData.getSites());
+                // check exact match, week before, and week after in one query
+                try (PreparedStatement overlapStatement = connection.prepareStatement(overlapSql)) {
+                    overlapStatement.setInt(1, userID);
+                    overlapStatement.setDate(2, Date.valueOf(reportPeriodStart.minusDays(7)));
+                    overlapStatement.setDate(3, Date.valueOf(reportPeriodStart));
+                    overlapStatement.setDate(4, Date.valueOf(reportPeriodStart.plusDays(7)));
 
-            preparedStatement.setString(3, sitesJson);
+                    try (ResultSet resultSet = overlapStatement.executeQuery()) {
+                        if (resultSet.next()) {
+                            connection.rollback();
+                            throw new ReportOverlapException("ReportEntryTableManager -> saveReportData(): " +
+                                    "Invalid report period (part of period is covered by other report(s))");
+                        }
+                    }
+                }
 
-            preparedStatement.setDouble(4, reportData.getFirstWeekHours());
-            preparedStatement.setDouble(5, reportData.getSecondWeekHours());
-            preparedStatement.setString(6, getAmount(reportData, hourlyRate));
+                // insert using the exact same connection
+                try (PreparedStatement insertStatement = connection.prepareStatement(insertSql)) {
+                    String sitesJson = (reportData.getSites() == null)
+                            ? "[]" : objectMapper.writeValueAsString(reportData.getSites());
 
-            preparedStatement.executeUpdate();
+                    insertStatement.setInt(1, userID);
+                    insertStatement.setDate(2, Date.valueOf(reportPeriodStart));
+                    insertStatement.setString(3, sitesJson);
+                    insertStatement.setDouble(4, reportData.getFirstWeekHours());
+                    insertStatement.setDouble(5, reportData.getSecondWeekHours());
+                    insertStatement.setString(6, getAmount(reportData, hourlyRate));
 
+                    insertStatement.executeUpdate();
+                }
+
+                // commit transaction and automatically release the advisory lock
+                connection.commit();
+            } catch (Exception e) {
+                if (!(e instanceof ReportOverlapException))
+                    connection.rollback();
+
+                if (e instanceof SQLException sqlEx && "23505".equals(sqlEx.getSQLState())) {
+                    throw new ReportOverlapException("ReportEntryTableManager -> saveReportData(): " + "Report period already exists");
+                }
+                throw e;
+            } finally {
+                connection.setAutoCommit(true);
+            }
         } catch (SQLException | JsonProcessingException e) {
             throw new RuntimeException(e);
         }
@@ -90,9 +137,8 @@ public class ReportEntryTableManager {
      * @throws RuntimeException when SQL fails
      */
     public void updateReport(int userId, LocalDate initialReportStartDate, IncomingReportDataDto updatedReportData, double hourlyRate){
-        checkConnectionValidity("updateReport");
 
-        if(updatedReportData == null || userId <= 0 || updatedReportData.getPeriodStartDate() == null){
+        if (updatedReportData == null || userId <= 0 || initialReportStartDate == null || updatedReportData.getPeriodStartDate() == null) {
             throw new IllegalArgumentException("ReportEntryTableManager -> updateReport(): null inputs or invalid userId");
         }
 
@@ -113,7 +159,8 @@ public class ReportEntryTableManager {
                 "amount = ? " +
                 "WHERE user_id = ? AND period_start_date = ?";
 
-        try(PreparedStatement preparedStatement = connection.prepareStatement(sql)){
+        try (Connection connection = dataSource.getConnection();
+             PreparedStatement preparedStatement = connection.prepareStatement(sql)) {
 
             String sites = (updatedReportData.getSites() == null) ? "[]" : objectMapper.writeValueAsString(updatedReportData.getSites());
             preparedStatement.setString(1, sites);
@@ -145,7 +192,6 @@ public class ReportEntryTableManager {
      * @throws RuntimeException when SQL fails
      */
     public OutgoingReportDataDto getReportByStartDate(int userId, LocalDate periodStartDate) {
-        checkConnectionValidity("getReportByStartDate");
 
         if (userId <= 0 || periodStartDate == null) {
             throw new IllegalArgumentException("ReportEntryTableManager -> getReportByStartDate(): invalid userId or null periodStartDate");
@@ -156,31 +202,19 @@ public class ReportEntryTableManager {
         }
 
         String sql = "SELECT * FROM report_entries WHERE user_id = ? AND period_start_date = ?";
-        try (PreparedStatement preparedStatement = connection.prepareStatement(sql)) {
+
+        try (Connection connection = dataSource.getConnection();
+             PreparedStatement preparedStatement = connection.prepareStatement(sql)) {
             preparedStatement.setInt(1, userId);
             preparedStatement.setDate(2, Date.valueOf(periodStartDate));
 
             try (ResultSet resultSet = preparedStatement.executeQuery()) {
                 if (resultSet.next()) {
-                    String sitesJson = resultSet.getString("sites");
-                    List<SiteWorkDto> sites = (sitesJson == null || sitesJson.isBlank())
-                            ? List.of() : objectMapper.readValue(sitesJson, new TypeReference<List<SiteWorkDto>>() {});
-
-                    // period start date contains the first day of the two week period (Monday)
-                    LocalDate storedPeriodStart = resultSet.getDate("period_start_date").toLocalDate();
-                    // period end date is the Sunday of the second week (13 days after Monday)
-                    LocalDate storedPeriodEnd = storedPeriodStart.plusDays(13);
-
-                    double firstWeekHours = resultSet.getDouble("first_week_hours");
-                    double secondWeekHours = resultSet.getDouble("second_week_hours");
-                    String totalAmount = resultSet.getString("amount");
-
-                    return new OutgoingReportDataDto(sites, storedPeriodStart, storedPeriodEnd,
-                            firstWeekHours, secondWeekHours, totalAmount);
+                    return mapRowToOutgoingReport(resultSet);
                 }
             }
             return null;
-        } catch (SQLException | JsonProcessingException e) {
+        } catch (SQLException e) {
             throw new RuntimeException(e);
         }
     }
@@ -198,7 +232,6 @@ public class ReportEntryTableManager {
             throw new IllegalArgumentException("ReportEntryTableManager -> deleteReport(): wrong arguments; \n" +
                     "userId = " + userId + "periodStartDate is null = " + (periodStartDate == null));
         }
-        checkConnectionValidity("deleteReport");
 
         if(!isMonday(periodStartDate)){
             periodStartDate = calculatePeriodStartDate(periodStartDate);
@@ -206,7 +239,8 @@ public class ReportEntryTableManager {
 
         String sql = "DELETE FROM report_entries WHERE user_id = ? AND period_start_date = ?";
 
-        try(PreparedStatement preparedStatement = connection.prepareStatement(sql)){
+        try (Connection connection = dataSource.getConnection();
+             PreparedStatement preparedStatement = connection.prepareStatement(sql)) {
             preparedStatement.setInt(1, userId);
 
             preparedStatement.setDate(2, Date.valueOf(periodStartDate));
@@ -223,46 +257,32 @@ public class ReportEntryTableManager {
     }
 
     /**
-     - retrieves all reports stored in database for specific user
-     - @param userId int object representing the id of user to look the reports for
-     - @return List containing OutgoingReportDataDto objects representing report data stored in the database
-     - @throws RuntimeException when SQL fails
-     - @throws IllegalArgumentException if userId is invalid (less than or equal to 0)
+     * retrieves all reports stored in database for specific user
+     * @param userId int object representing the id of user to look the reports for
+     * @return List containing OutgoingReportDataDto objects representing report data stored in the database
+     * @throws RuntimeException when SQL fails
+     * @throws IllegalArgumentException if userId is invalid (less than or equal to 0)
      */
     public List<OutgoingReportDataDto> getAllReportList(int userId){
-        checkConnectionValidity("getAllReportList");
 
         if (userId <= 0) {
             throw new IllegalArgumentException("ReportEntryTableManager -> getAllReportList(): invalid userId = " + userId);
         }
 
         String sql = "SELECT * FROM report_entries WHERE user_id = ? ORDER BY period_start_date DESC";
-        try(PreparedStatement preparedStatement = connection.prepareStatement(sql)){
+        try (Connection connection = dataSource.getConnection();
+             PreparedStatement preparedStatement = connection.prepareStatement(sql)) {
             preparedStatement.setInt(1, userId);
 
             List<OutgoingReportDataDto> reportDataList = new ArrayList<>();
 
-            try(ResultSet resultSet = preparedStatement.executeQuery()){
-                while(resultSet.next()){
-                    String sitesJson = resultSet.getString("sites");
-                    List<SiteWorkDto> sites = (sitesJson == null || sitesJson.isBlank())
-                            ? List.of() : objectMapper.readValue(sitesJson, new TypeReference<List<SiteWorkDto>>() {});
-
-                    // period start date contains the first day of the two week period (Monday)
-                    LocalDate periodStartDate = resultSet.getDate("period_start_date").toLocalDate();
-                    // period end date is the Sunday of the second week (13 days after Monday)
-                    LocalDate periodEndDate = periodStartDate.plusDays(13);
-
-                    double firstWeekHour = resultSet.getDouble("first_week_hours");
-                    double secondWeekHour = resultSet.getDouble("second_week_hours");
-                    String totalAmount = resultSet.getString("amount");
-
-                    reportDataList.add(new OutgoingReportDataDto(sites, periodStartDate, periodEndDate,
-                            firstWeekHour, secondWeekHour, totalAmount));
+            try (ResultSet resultSet = preparedStatement.executeQuery()) {
+                while (resultSet.next()) {
+                    reportDataList.add(mapRowToOutgoingReport(resultSet));
                 }
             }
             return reportDataList;
-        } catch (SQLException | JsonProcessingException e) {
+        } catch (SQLException e) {
             throw new RuntimeException(e);
         }
     }
@@ -349,7 +369,9 @@ public class ReportEntryTableManager {
         if(!isMonday(periodStartDate)) throw new RuntimeException("ReportEntryTableManager -> isRangeCovered(): periodStartDate is not Monday");
 
         String sql = "SELECT 1 FROM report_entries WHERE user_id = ? AND period_start_date = ?";
-        try(PreparedStatement preparedStatement = connection.prepareStatement(sql)) {
+
+        try (Connection connection = dataSource.getConnection();
+             PreparedStatement preparedStatement = connection.prepareStatement(sql)) {
 
             preparedStatement.setInt(1, userId);
             preparedStatement.setDate(2, Date.valueOf(periodStartDate));
@@ -365,6 +387,42 @@ public class ReportEntryTableManager {
             throw new RuntimeException(e);
         }
     }
+
+
+    /**
+     * Maps the current row of a report_entries ResultSet to an OutgoingReportDataDto
+     * @param resultSet ResultSet positioned on a valid row
+     * @return populated OutgoingReportDataDto
+     * @throws RuntimeException when SQL or JSON deserialization fails
+     */
+    private OutgoingReportDataDto mapRowToOutgoingReport(ResultSet resultSet) {
+        try {
+            String sitesJson = resultSet.getString("sites");
+            List<SiteWorkDto> sites = (sitesJson == null || sitesJson.isBlank())
+                    ? List.of()
+                    : objectMapper.readValue(sitesJson, new TypeReference<List<SiteWorkDto>>() {});
+
+            // period_start_date stores the first day of the two-week period (Monday)
+            LocalDate periodStartDate = resultSet.getDate("period_start_date").toLocalDate();
+            // period end date is the Sunday of the second week (13 days after Monday)
+            LocalDate periodEndDate = periodStartDate.plusDays(13);
+
+            double firstWeekHours = resultSet.getDouble("first_week_hours");
+            double secondWeekHours = resultSet.getDouble("second_week_hours");
+            String totalAmount = resultSet.getString("amount");
+
+            return new OutgoingReportDataDto(
+                    sites,
+                    periodStartDate,
+                    periodEndDate,
+                    firstWeekHours,
+                    secondWeekHours,
+                    totalAmount);
+        } catch (SQLException | JsonProcessingException e) {
+            throw new RuntimeException(e);
+        }
+    }
+
 
 
     /**
@@ -392,22 +450,4 @@ public class ReportEntryTableManager {
     }
 
 
-    /**
-     * checks if connection object (connection to database) is valid
-     * @param callerMethod String object representing the name of method calling this function NO PARATHESIS
-     * @throws RuntimeException if connection is invalid
-     */
-    private void checkConnectionValidity(String callerMethod) {
-        if(!isConnectionValid()){
-            throw new RuntimeException(this.getClass().getName() + " -> " + callerMethod + "(): Invalid db connection ");
-        }
-    }
-
-    private boolean isConnectionValid(){
-        try {
-            return this.connection != null && !this.connection.isClosed();
-        } catch (SQLException e) {
-            return false;
-        }
-    }
 }
