@@ -1,6 +1,8 @@
 const USER_SETTINGS_KEY = "user_settings";
 const PAST_REPORTS_KEY = "past_reports";
 const EDITING_REPORT_KEY = "editing_report";
+const PENDING_TOKEN_KEY = "pending_token";
+const PENDING_EMAIL_KEY = "pending_email";
 
 /**
  * Manages client side session state stored in sessionStorage
@@ -60,6 +62,13 @@ export class SessionManager {
             ];
             SessionManager.setPastReports(dummyReports);
         }
+        if (!sessionStorage.getItem(PENDING_TOKEN_KEY)) {
+            SessionManager.setPendingToken("a1b2c3d4e5f6g7h8i9j0k1l2m3n4o5p6");
+        }
+
+        if (!sessionStorage.getItem(PENDING_EMAIL_KEY)) {
+            SessionManager.setPendingEmail("andrii.admin@example.com");
+        }
     }
 
 
@@ -94,6 +103,75 @@ export class SessionManager {
             return;
         }
         sessionStorage.setItem(USER_SETTINGS_KEY, JSON.stringify(settings));
+    }
+
+
+    /**
+     * Returns the temporary pending registration token
+     * @returns {string|null} The 32-char pending token, or null if missing
+     */
+    static getPendingToken() {
+        const token = sessionStorage.getItem(PENDING_TOKEN_KEY);
+        return token && token.trim() ? token.trim() : null;
+    }
+
+    /**
+     * Saves the temporary pending registration token
+     * Ignores non-string or blank values
+     * @param {string} token Pending token returned by signUp() in server
+     */
+    static setPendingToken(token) {
+        if (typeof token !== "string" || !token.trim()) {
+            return;
+        }
+        sessionStorage.setItem(PENDING_TOKEN_KEY, token.trim());
+    }
+
+
+    /**
+     * Removes the pending registration token
+     */
+    static clearPendingToken() {
+        sessionStorage.removeItem(PENDING_TOKEN_KEY);
+    }
+
+
+    /**
+     * Returns the email address waiting for verification
+     * @returns {string|null} Email string, or null if missing
+     */
+    static getPendingEmail() {
+        const email = sessionStorage.getItem(PENDING_EMAIL_KEY);
+        return email && email.trim() ? email.trim() : null;
+    }
+
+
+    /**
+     * Saves the email address waiting for verification
+     * Ignores non-string or blank values
+     * @param {string} email User's email address
+     */
+    static setPendingEmail(email) {
+        if (typeof email !== "string" || !email.trim()) {
+            return;
+        }
+        sessionStorage.setItem(PENDING_EMAIL_KEY, email.trim());
+    }
+
+
+    /**
+     * Removes the pending verification email
+     */
+    static clearPendingEmail() {
+        sessionStorage.removeItem(PENDING_EMAIL_KEY);
+    }
+
+    /**
+     * Clears both pending token and pending email (after verification completes or expires)
+     */
+    static clearPendingVerification() {
+        SessionManager.clearPendingToken();
+        SessionManager.clearPendingEmail();
     }
 
 
@@ -137,6 +215,7 @@ export class SessionManager {
     static clearSession() {
         sessionStorage.removeItem(USER_SETTINGS_KEY);
         sessionStorage.removeItem(PAST_REPORTS_KEY);
+        SessionManager.clearPendingVerification();
     }
 
     /**

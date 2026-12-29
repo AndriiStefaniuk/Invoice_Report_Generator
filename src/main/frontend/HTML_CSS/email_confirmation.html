@@ -248,6 +248,25 @@
         gap: 6px;
       }
     }
+    .form-message {
+      min-height: 20px;
+      margin: -16px 0 16px 0;
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .form-message.error {
+      color: var(--rule-invalid);
+    }
+
+    .form-message.success {
+      color: var(--rule-valid);
+    }
+
+    .code-input.has-error {
+      border-color: var(--rule-invalid);
+    }
+
   </style>
 </head>
 <body>
@@ -308,22 +327,25 @@
     </div>
 
     <div class="code-container">
-      <input type="text" class="code-input" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="one-time-code" enterkeyhint="next">
-      <input type="text" class="code-input" inputmode="numeric" pattern="[0-9]*" maxlength="1" enterkeyhint="next">
-      <input type="text" class="code-input" inputmode="numeric" pattern="[0-9]*" maxlength="1" enterkeyhint="next">
-      <input type="text" class="code-input" inputmode="numeric" pattern="[0-9]*" maxlength="1" enterkeyhint="next">
-      <input type="text" class="code-input" inputmode="numeric" pattern="[0-9]*" maxlength="1" enterkeyhint="next">
-      <input type="text" class="code-input" inputmode="numeric" pattern="[0-9]*" maxlength="1" enterkeyhint="done">
+      <input type="text" class="code-input" inputmode="text" pattern="[A-Za-z0-9]*" maxlength="1" autocomplete="one-time-code" enterkeyhint="next">
+      <input type="text" class="code-input" inputmode="text" pattern="[A-Za-z0-9]*" maxlength="1" enterkeyhint="next">
+      <input type="text" class="code-input" inputmode="text" pattern="[A-Za-z0-9]*" maxlength="1" enterkeyhint="next">
+      <input type="text" class="code-input" inputmode="text" pattern="[A-Za-z0-9]*" maxlength="1" enterkeyhint="next">
+      <input type="text" class="code-input" inputmode="text" pattern="[A-Za-z0-9]*" maxlength="1" enterkeyhint="next">
+      <input type="text" class="code-input" inputmode="text" pattern="[A-Za-z0-9]*" maxlength="1" enterkeyhint="done">
     </div>
 
-    <button type="button" class="btn-submit" onclick="verifyCodeAction()" data-translate="verifyButton">Verify Code</button>
+    <p id="verifyMessage" class="form-message" aria-live="polite"></p>
+
+    <button type="button" class="btn-submit" data-translate="verifyButton">Verify Code</button>
 
     <div class="resend-container">
-      <span data-translate="resendPrompt">Didn't receive the code?</span> <a class="resend-link" onclick="resendCode()" data-translate="resendLink">Resend</a>
+      <span data-translate="resendPrompt">Didn't receive the code?</span> <a class="resend-link" data-translate="resendLink">Resend</a>
     </div>
   </div>
 </main>
 
-<script type="module" src="../JavaScript/email-verification/verify-code.js"></script>
+<script type="module" src="../JavaScript/email-verification/verify-code-theme-language.js"></script>
+<script type="module" src="../JavaScript/email-verification/verify-email.js"></script>
 </body>
 </html>
