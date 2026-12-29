@@ -4,26 +4,24 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import stefaniuk.data.UserRegistrationDto;
 
+import javax.sql.DataSource;
 import java.sql.*;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
-import java.util.UUID;
 
 /**
  * dedicated to handle queries related to pending_registrations table in database
  */
 public class PendingRegistrationsTableManager {
 
-    private final Connection connection;
+    private final DataSource dataSource;
     private static final ObjectMapper objectMapper = new ObjectMapper();
 
-    private final String alphaNumericCharacters = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
-    private final int tokenLength = 32;
     private final int defaultExpirationMinutes = 5;
     private final int defaultMaxAttempts = 3;
 
-    public PendingRegistrationsTableManager(Connection connection) {
-        this.connection = connection;
+    public PendingRegistrationsTableManager(DataSource dataSource) {
+        this.dataSource = dataSource;
     }
 
 
@@ -39,7 +37,6 @@ public class PendingRegistrationsTableManager {
      * @throws RuntimeException when SQL or JSON serialization fails
      */
     public void insertPendingRegistration(String pendingToken, UserRegistrationDto userData, String verificationCode) {
-        checkConnectionValidity("insertPendingRegistration");
 
         if (userData == null || !isValidString(userData.getUserName()) || !isValidString(verificationCode)) {
             throw new IllegalArgumentException("PendingRegistrationsTableManager -> insertPendingRegistration(): invalid arguments");
@@ -57,7 +54,8 @@ public class PendingRegistrationsTableManager {
                 "attempts_left = EXCLUDED.attempts_left, " +
                 "created_at = NOW()";
 
-        try (PreparedStatement preparedStatement = connection.prepareStatement(sql)) {
+        try (Connection connection = dataSource.getConnection();
+             PreparedStatement preparedStatement = connection.prepareStatement(sql)) {
             String userDataJson = objectMapper.writeValueAsString(userData);
             OffsetDateTime expiresAt = OffsetDateTime.now(ZoneOffset.UTC).plusMinutes(defaultExpirationMinutes);
 
@@ -84,10 +82,10 @@ public class PendingRegistrationsTableManager {
      * @throws RuntimeException when SQL fails
      */
     public String getVerificationCode(String pendingToken) {
-        checkConnectionValidity("getVerificationCode");
-
         String sql = "SELECT verification_code FROM pending_registrations WHERE pending_token = ?";
-        try (PreparedStatement preparedStatement = connection.prepareStatement(sql)) {
+
+        try (Connection connection = dataSource.getConnection();
+             PreparedStatement preparedStatement = connection.prepareStatement(sql)) {
             preparedStatement.setString(1, pendingToken);
 
             try (ResultSet resultSet = preparedStatement.executeQuery()) {
@@ -111,10 +109,10 @@ public class PendingRegistrationsTableManager {
      * @throws RuntimeException when SQL or JSON deserialization fails
      */
     public UserRegistrationDto getPendingUserData(String pendingToken) {
-        checkConnectionValidity("getPendingUserData");
-
         String sql = "SELECT user_data_json FROM pending_registrations WHERE pending_token = ?";
-        try (PreparedStatement preparedStatement = connection.prepareStatement(sql)) {
+
+        try (Connection connection = dataSource.getConnection();
+             PreparedStatement preparedStatement = connection.prepareStatement(sql)) {
             preparedStatement.setString(1, pendingToken);
 
             try (ResultSet resultSet = preparedStatement.executeQuery()) {
@@ -142,11 +140,10 @@ public class PendingRegistrationsTableManager {
      * @throws RuntimeException when SQL fails
      */
     public int getAttemptsLeft(String pendingToken) {
-        checkConnectionValidity("getAttemptsLeft");
-
-
         String sql = "SELECT attempts_left FROM pending_registrations WHERE pending_token = ?";
-        try (PreparedStatement preparedStatement = connection.prepareStatement(sql)) {
+
+        try (Connection connection = dataSource.getConnection();
+             PreparedStatement preparedStatement = connection.prepareStatement(sql)) {
             preparedStatement.setString(1, pendingToken);
 
             try (ResultSet resultSet = preparedStatement.executeQuery()) {
@@ -170,14 +167,14 @@ public class PendingRegistrationsTableManager {
      * @throws RuntimeException when SQL fails
      */
     public int decrementAttemptsLeft(String pendingToken) {
-        checkConnectionValidity("decrementAttemptsLeft");
 
         String sql = "UPDATE pending_registrations " +
                 "SET attempts_left = GREATEST(attempts_left - 1, 0) " +
                 "WHERE pending_token = ? " +
                 "RETURNING attempts_left";
 
-        try (PreparedStatement preparedStatement = connection.prepareStatement(sql)) {
+        try (Connection connection = dataSource.getConnection();
+             PreparedStatement preparedStatement = connection.prepareStatement(sql)) {
             preparedStatement.setString(1, pendingToken);
 
             try (ResultSet resultSet = preparedStatement.executeQuery()) {
@@ -200,11 +197,10 @@ public class PendingRegistrationsTableManager {
      * @return true if expired or invalid token, false if still valid or not found
      */
     public boolean isPendingExpired(String pendingToken) {
-        checkConnectionValidity("isPendingExpired");
-
-
         String sql = "SELECT expires_at FROM pending_registrations WHERE pending_token = ?";
-        try (PreparedStatement preparedStatement = connection.prepareStatement(sql)) {
+
+        try (Connection connection = dataSource.getConnection();
+             PreparedStatement preparedStatement = connection.prepareStatement(sql)) {
             preparedStatement.setString(1, pendingToken);
 
             try (ResultSet resultSet = preparedStatement.executeQuery()) {
@@ -228,10 +224,10 @@ public class PendingRegistrationsTableManager {
      * @throws RuntimeException when SQL fails
      */
     public void deletePendingRegistration(String pendingToken) {
-        checkConnectionValidity("deletePendingRegistration");
-
         String sql = "DELETE FROM pending_registrations WHERE pending_token = ?";
-        try (PreparedStatement preparedStatement = connection.prepareStatement(sql)) {
+
+        try (Connection connection = dataSource.getConnection();
+             PreparedStatement preparedStatement = connection.prepareStatement(sql)) {
             preparedStatement.setString(1, pendingToken);
 
             int rowsDeleted = preparedStatement.executeUpdate();
@@ -248,10 +244,10 @@ public class PendingRegistrationsTableManager {
      * scans the pending_registrations table in database and deletes expired records
      */
     public void cleanUpExpiredPendingRegistrations() {
-        checkConnectionValidity("cleanUpExpiredPendingRegistrations");
-
         String sql = "DELETE FROM pending_registrations WHERE expires_at <= NOW()";
-        try (PreparedStatement preparedStatement = connection.prepareStatement(sql)) {
+
+        try (Connection connection = dataSource.getConnection();
+             PreparedStatement preparedStatement = connection.prepareStatement(sql)) {
             preparedStatement.executeUpdate();
         } catch (SQLException e) {
             throw new RuntimeException(e);
@@ -267,23 +263,4 @@ public class PendingRegistrationsTableManager {
         return (value == null) ? null : value.trim();
     }
 
-
-    /**
-     * checks if connection object (connection to database) is valid
-     * @param callerMethod String object representing the name of method calling this function NO PARATHESIS
-     * @throws RuntimeException if connection is invalid
-     */
-    private void checkConnectionValidity(String callerMethod) {
-        if (!isConnectionValid()) {
-            throw new RuntimeException(this.getClass().getName() + " -> " + callerMethod + "(): Invalid db connection ");
-        }
-    }
-
-    private boolean isConnectionValid() {
-        try {
-            return this.connection != null && !this.connection.isClosed();
-        } catch (SQLException e) {
-            return false;
-        }
-    }
 }
