@@ -263,7 +263,7 @@ public class Service {
      * @throws ReportNotFoundException if no report exists for the given period
      * @throws IllegalArgumentException if inputs are invalid
      */
-    public void generateReport(String token, LocalDate periodStartDate) {
+    public byte[] generateReport(String token, LocalDate periodStartDate) {
         String validToken = inputValidator.getValidOrNullToken(token);
         LocalDate validStartDate = inputValidator.getValidOrNullPeriodStartDate(periodStartDate);
         if (validToken == null || validStartDate == null) {
@@ -288,7 +288,7 @@ public class Service {
 
         ReportDataProvider dataProvider = new ReportDataProvider(settings, reportData);
         ExcelFileWriter fileWriter = new ExcelFileWriter(dataProvider);
-        fileWriter.getReportFile();
+        return fileWriter.getReportBytes();
     }
 
 

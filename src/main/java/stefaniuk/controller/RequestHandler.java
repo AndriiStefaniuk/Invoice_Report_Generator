@@ -290,11 +290,11 @@ x     * @param verificationJSON String object in JSON format containing pending_
     /**
      * redirects the request to generate an Excel report for an existing period to the Service class
      * @param incomingDataJSON String object in JSON format containing token and the start date of the report
-     * @return boolean representing whether the report generation was successful or not
+     * @return byte array containing the generated Excel report (.xlsx), or null if incoming JSON string is invalid
      */
-    public boolean generateReport(String incomingDataJSON) {
+    public byte[] generateReport(String incomingDataJSON) {
         if (!isValidString(incomingDataJSON)) {
-            return false;
+            return null;
         }
 
         try {
@@ -302,8 +302,7 @@ x     * @param verificationJSON String object in JSON format containing pending_
             String token = rootNode.path("token").asText();
             LocalDate periodStartDate = objectMapper.convertValue(rootNode.path("report_start_date"), LocalDate.class);
 
-            service.generateReport(token, periodStartDate);
-            return true;
+            return service.generateReport(token, periodStartDate);
 
         } catch (JsonProcessingException e) {
             // TODO: notify client that the JSON format is invalid (HTTP 400)
