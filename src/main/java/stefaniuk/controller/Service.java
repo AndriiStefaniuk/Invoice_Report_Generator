@@ -6,16 +6,10 @@ import stefaniuk.database.TokenTableManager;
 import stefaniuk.database.UserTableManager;
 import stefaniuk.database.PendingRegistrationsTableManager;
 import stefaniuk.email.EmailSender;
+import stefaniuk.exceptions.*;
 import stefaniuk.security.VerificationCodeGenerator;
 import stefaniuk.excel.ExcelFileWriter;
 import stefaniuk.excel.ReportDataProvider;
-import stefaniuk.exceptions.ReportOverlapException;
-import stefaniuk.exceptions.TokenExpiredException;
-import stefaniuk.exceptions.UserAlreadyExistsException;
-import stefaniuk.exceptions.UserNotFoundException;
-import stefaniuk.exceptions.InvalidVerificationCodeException;
-import stefaniuk.exceptions.ReportNotFoundException;
-import stefaniuk.exceptions.VerificationAttemptsExceededException;
 import stefaniuk.security.TokenGenerator;
 import stefaniuk.validation.InputValidator;
 
@@ -146,6 +140,31 @@ public class Service {
         return this.signIn(new SignInDto(pendingUserData.getUserName(), pendingUserData.getPassword()));
     }
 
+
+    /**
+     * generates a new verification code for an existing pending registration and resends the confirmation email
+     * @param pendingToken String object representing the 32 character temporary token returned by signUp
+     * @throws IllegalArgumentException if pendingToken is invalid or no matching pending registration exists
+     * @throws EmailDeliveryException if sending the verification email fails
+     * @throws VerificationCodeCooldownException if cooldown on resending verification code is active
+     */
+    public void resendVerificationCode(String pendingToken) {
+        String validToken = inputValidator.getValidOrNullToken(pendingToken);
+        if (validToken == null) {
+            throw new IllegalArgumentException("Service -> resendVerificationCode(): invalid pending token");
+        }
+
+        String newCode = verificationCodeGenerator.generateConfirmationCode();
+        String email = pendingRegistrationsTableManager.refreshVerificationCode(validToken, newCode);
+        if (email == null) {
+            if (pendingRegistrationsTableManager.doesPendingRegistrationExist(validToken)) {
+                throw new VerificationCodeCooldownException("Service -> resendVerificationCode(): please wait 60 seconds before requesting a new code");
+            }
+            throw new IllegalArgumentException("Service -> resendVerificationCode(): pending registration not found");
+        }
+
+        emailSender.sendConfirmationEmail(email, newCode);
+    }
 
     /**
      * checks if the user with given info exists in the database

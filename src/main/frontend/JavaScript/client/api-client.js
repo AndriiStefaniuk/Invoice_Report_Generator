@@ -43,6 +43,19 @@ export class ApiClient {
 
 
     /**
+     * Requests a new verification code email for an existing pending registration
+     * Matches RequestHandler.resendVerificationCode({ pending_token })
+     * @param {string} pendingToken Temporary 32-character pending token
+     * @returns {Promise<Object>} Result object containing { ok, data, error, status }
+     */
+    static async resendVerificationCode(pendingToken) {
+        const payload = {
+            pending_token: pendingToken
+        };
+        return await ApiClient._sendRequest("TODO", "POST", payload);
+    }
+
+    /**
      * Signs in an existing user
      * Matches RequestHandler.signIn(SignInDto)
      * @param {string} username User email/username

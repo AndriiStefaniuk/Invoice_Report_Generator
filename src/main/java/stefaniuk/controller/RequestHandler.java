@@ -4,14 +4,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.*;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import stefaniuk.data.*;
-import stefaniuk.exceptions.ReportOverlapException;
-import stefaniuk.exceptions.TokenExpiredException;
-import stefaniuk.exceptions.UserAlreadyExistsException;
-import stefaniuk.exceptions.UserNotFoundException;
-import stefaniuk.exceptions.EmailDeliveryException;
-import stefaniuk.exceptions.InvalidVerificationCodeException;
-import stefaniuk.exceptions.ReportNotFoundException;
-import stefaniuk.exceptions.VerificationAttemptsExceededException;
+import stefaniuk.exceptions.*;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -104,6 +97,45 @@ x     * @param verificationJSON String object in JSON format containing pending_
             throw new RuntimeException(e);
         } catch (IllegalArgumentException e) {
             // TODO: notify client that inputs are missing or pending registration was not found
+            throw new RuntimeException(e);
+        } catch (Exception e) {
+            // TODO: notify client "Server is currently unavailable, please try again later" (HTTP 500)
+            throw new RuntimeException(e);
+        }
+    }
+
+
+    /**
+     * redirects the request to resend a verification code email to Service class
+     * @param pendingTokenJSON String object in JSON format containing pending_token
+     * @return boolean representing whether the resend operation was successful or not
+     */
+    public boolean resendVerificationCode(String pendingTokenJSON) {
+        if (!isValidString(pendingTokenJSON)) {
+            return false;
+        }
+
+        try {
+            JsonNode rootNode = objectMapper.readTree(pendingTokenJSON);
+            if (!rootNode.hasNonNull("pending_token") || !rootNode.get("pending_token").isTextual()) {
+                return false;
+            }
+
+            String pendingToken = rootNode.get("pending_token").asText();
+            service.resendVerificationCode(pendingToken);
+            return true;
+
+        } catch (JsonProcessingException e) {
+            // TODO: notify client that the JSON format is invalid (HTTP 400)
+            throw new RuntimeException(e);
+        } catch (VerificationCodeCooldownException e) {
+            // TODO: notify client to wait before requesting another code (HTTP 429 Too Many Requests)
+            throw new RuntimeException(e);
+        } catch (IllegalArgumentException e) {
+            // TODO: notify client that pending token is invalid or registration was not found (HTTP 400/404)
+            throw new RuntimeException(e);
+        } catch (EmailDeliveryException e) {
+            // TODO: notify client that verification email failed to send and to retry
             throw new RuntimeException(e);
         } catch (Exception e) {
             // TODO: notify client "Server is currently unavailable, please try again later" (HTTP 500)
