@@ -151,9 +151,9 @@ public class Main {
         System.out.println("Total Hours Formatted: " + rpd.getTotalHours());
 
         ExcelFileWriter fileWriter = new ExcelFileWriter(rpd);
-        File reportFile = fileWriter.getReportFile();
+//        File reportFile = fileWriter.getReportFile();
 
-        System.out.println("Excel file successfully generated at: " + reportFile.getAbsolutePath());
+//        System.out.println("Excel file successfully generated at: " + reportFile.getAbsolutePath());
     }
 }
 

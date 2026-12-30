@@ -24,7 +24,6 @@ import java.util.List;
 public class ExcelFileWriter {
 
     private final Path templatePath = Paths.get("src/main/resources/files/template.xlsx");
-    private final Path reportPath = Paths.get("src/main/resources/files/report.xlsx");
     private XSSFWorkbook workbook;
     private XSSFSheet sheet;
     private ReportDataProvider dataProvider;
@@ -33,28 +32,42 @@ public class ExcelFileWriter {
     private static final String SITE_INDENT = "    ";
     private static final String WORK_INDENT = "        - ";
 
-    public ExcelFileWriter(ReportDataProvider dataProvider){
-        this.dataProvider = dataProvider;
-    }
-
     // since each site address has to be on a separate line, rows on target cells move down as i add rows
     // this variable helps to track by how many rows the target cell went down
     private int insertedRowsCount = 0;
 
-    public File getReportFile(){
+    public ExcelFileWriter(ReportDataProvider dataProvider){
+        if (dataProvider == null) {
+            throw new IllegalArgumentException("ExcelFileWriter -> constructor: dataProvider must not be null");
+        }
+        this.dataProvider = dataProvider;
+    }
+
+
+    /**
+     * Generates the Excel report in memory from the template and returns it as raw bytes
+     * Postcondition: closes the workbook automatically when finished to prevent memory leaks
+     * @return byte array containing the generated .xlsx report
+     * @throws IllegalStateException if the template file or sheet is missing
+     * @throws RuntimeException if writing the workbook to bytes or closing it fails
+     */
+    public byte[] getReportBytes() {
         initializeWorkbook();
-        initializeSheet();
+        try (XSSFWorkbook wb = this.workbook) {
+            initializeSheet();
 
-        // filling in the actual report data
-        fillInTopRight();
-        fillInPersonalInformation();
-        writeReportDescription();
-        fillInPriceColumn();
-        fillInUnitColumn();
-        fillInAmountColumn();
+            // filling in the actual report data
+            fillInTopRight();
+            fillInPersonalInformation();
+            writeReportDescription();
+            fillInPriceColumn();
+            fillInUnitColumn();
+            fillInAmountColumn();
 
-        writeToFile();
-        return reportPath.toFile();
+            return writeToBytes(wb);
+        } catch (IOException e) {
+            throw new RuntimeException("Failed to close workbook", e);
+        }
     }
 
 
@@ -95,18 +108,17 @@ public class ExcelFileWriter {
 
 
     /**
-     * Writes the in-memory workbook content to the report file on disk.
-     * converts the modified workbook structure and sends the data out by OutputStream
+     * Serializes the in-memory workbook into a byte array using a ByteArrayOutputStream
+     * @param wb XSSFWorkbook object representing the populated Excel report
+     * @return byte array containing the serialized .xlsx content
+     * @throws RuntimeException if writing the workbook to the output stream fails
      */
-    private void writeToFile(){
-        // OutputStream opens a write connection to report.xlsx on disk
-        // workbook.write(out) tells the workbook to collect the bytes in memory and push them through the OutputStream
-        try (OutputStream out = Files.newOutputStream(reportPath)) {
-            this.workbook.write(out);
-
-            System.out.println("writing to the file");
+    private byte[] writeToBytes(XSSFWorkbook wb) {
+        try (ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            wb.write(out);
+            return out.toByteArray();
         } catch (IOException e) {
-            throw new RuntimeException("Failed to write report file", e);
+            throw new RuntimeException("Failed to write report to byte array", e);
         }
     }
 
