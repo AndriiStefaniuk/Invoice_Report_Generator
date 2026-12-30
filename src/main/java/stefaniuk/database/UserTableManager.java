@@ -4,7 +4,9 @@ import stefaniuk.data.SignInDto;
 import stefaniuk.data.UserRegistrationDto;
 import stefaniuk.data.UserSettings;
 import stefaniuk.data.UserSettingsResponseDto;
+import stefaniuk.exceptions.UserAlreadyExistsException;
 
+import javax.sql.DataSource;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -15,16 +17,17 @@ import java.sql.SQLException;
  */
 public class UserTableManager {
 
-    private final Connection connection;
+    private final DataSource dataSource;
 
-    public UserTableManager(Connection connection){
-        this.connection = connection;
 
+    public UserTableManager(DataSource dataSource) {
+        this.dataSource = dataSource;
     }
 
     /**
      * inserts new row into database's user table, creating new user
      * @param userData populated UserRegistrationDto object representing user settings
+     * @throws UserAlreadyExistsException if user_name violates the unique constraint
      * @throws RuntimeException when SQL fails
      */
     public void signUp(UserRegistrationDto userData){
@@ -32,16 +35,14 @@ public class UserTableManager {
             return;
         }
 
-        checkConnectionValidity("signUp");
-
         String sql ="INSERT INTO users (user_name, password, full_name, home_address, hst_number, hourly_rate, phone_number) " +
                 "VALUES(?, ?, ?, ?, ?, ?, ?)";
 
-        try (PreparedStatement preparedStatement = connection.prepareStatement(sql)) {
+        try (Connection connection = dataSource.getConnection();
+             PreparedStatement preparedStatement = connection.prepareStatement(sql)) {
 
-            // fills in all ? placeholders in sql String with values
             preparedStatement.setString(1, trimOrNull(userData.getUserName()));
-            preparedStatement.setString(2, userData.getPassword()); // leave password untouched
+            preparedStatement.setString(2, userData.getPassword());
             preparedStatement.setString(3, trimOrNull(userData.getFullName()));
             preparedStatement.setString(4, trimOrNull(userData.getHomeAddress()));
             preparedStatement.setString(5, trimOrNull(userData.getHstNumber()));
@@ -54,6 +55,10 @@ public class UserTableManager {
                 System.out.println("UserTableManager -> signUp(): added new user successfully");
             }
         } catch (SQLException e) {
+            //  23505 is PostgreSQL's code for violation of uniqueness (of user_name)
+            if ("23505".equals(e.getSQLState())) {
+                throw new UserAlreadyExistsException("UserTableManager -> signUp(): user_name already exists");
+            }
             throw new RuntimeException(e);
         }
     }
@@ -71,11 +76,10 @@ public class UserTableManager {
             return -1;
         }
 
-        checkConnectionValidity("getIDbyNameAndPassword");
-
         String sql = "SELECT id FROM users WHERE user_name = ? AND password = ?";
 
-        try (PreparedStatement preparedStatement = connection.prepareStatement(sql)) {
+        try (Connection connection = dataSource.getConnection();
+             PreparedStatement preparedStatement = connection.prepareStatement(sql)) {
             // fills in all ? placeholders in sql String with values
             preparedStatement.setString(1, trimOrNull(singInData.getUserName()));
             preparedStatement.setString(2, singInData.getPassword());
@@ -104,11 +108,11 @@ public class UserTableManager {
         // getIDbyNameAndPassword() returns id -1 if no user found
         if (id <= 0) return null;
 
-        checkConnectionValidity("fetchUserSettings");
 
         String sql = "SELECT full_name, home_address, hst_number, hourly_rate, phone_number FROM users WHERE id = ?";
 
-        try(PreparedStatement preparedStatement = connection.prepareStatement(sql)){
+        try (Connection connection = dataSource.getConnection();
+             PreparedStatement preparedStatement = connection.prepareStatement(sql)) {
 
             // fills in ? placeholders in sql String with id values
             preparedStatement.setInt(1, id);
@@ -145,11 +149,11 @@ public class UserTableManager {
         // getIDbyNameAndPassword() returns id -1 if no user found
         if (id <= 0) return null;
 
-        checkConnectionValidity("fetchUserSettingsDto");
 
         String sql = "SELECT user_name, full_name, home_address, hst_number, hourly_rate, phone_number FROM users WHERE id = ?";
 
-        try(PreparedStatement preparedStatement = connection.prepareStatement(sql)){
+        try (Connection connection = dataSource.getConnection();
+             PreparedStatement preparedStatement = connection.prepareStatement(sql)) {
 
             // fills in ? placeholders in sql String with id values
             preparedStatement.setInt(1, id);
@@ -184,16 +188,16 @@ public class UserTableManager {
      * @throws RuntimeException when SQL fails
      */
     public void updateUserSettings(int userID, UserRegistrationDto userData){
-        if(userData == null || userID <= 0){
-            throw new IllegalArgumentException("UserTableManager -> updateUserSettings(): null inputs or invalid userId");
+        if (userData == null || userID <= 0 || userData.getPassword() == null || userData.getPassword().isBlank()) {
+            throw new IllegalArgumentException("UserTableManager -> updateUserSettings(): null inputs, blank password, or invalid userId");
         }
 
-        checkConnectionValidity("updateUserSettings");
 
         String sql = "UPDATE users SET user_name = ?, password = ?, full_name = ?," +
                 " home_address = ?, hst_number = ?, hourly_rate = ? , phone_number = ? WHERE id = ?";
 
-        try (PreparedStatement preparedStatement = connection.prepareStatement(sql)) {
+        try (Connection connection = dataSource.getConnection();
+             PreparedStatement preparedStatement = connection.prepareStatement(sql)) {
             // fills in ? placeholders in sql String with  values
             preparedStatement.setString(1, trimOrNull(userData.getUserName()));
             preparedStatement.setString(2, userData.getPassword()); // leave password untouched
@@ -221,11 +225,11 @@ public class UserTableManager {
             return false;
         }
 
-        checkConnectionValidity("doesUserExist");
 
         String sql = "SELECT EXISTS (SELECT 1 FROM users WHERE user_name = ?)";
 
-        try (PreparedStatement preparedStatement = connection.prepareStatement(sql)) {
+        try (Connection connection = dataSource.getConnection();
+             PreparedStatement preparedStatement = connection.prepareStatement(sql)) {
 
             // fills in ? placeholders in sql String with values
             preparedStatement.setString(1, trimOrNull(userData.getUserName()));
@@ -247,22 +251,4 @@ public class UserTableManager {
         return (value == null) ? null : value.trim();
     }
 
-    /**
-     * checks if connection object (connection to database) is valid
-     * @param callerMethod String object representing the name of method calling this function NO PARATHESIS
-     * @throws RuntimeException if connection is invalid
-     */
-    private void checkConnectionValidity(String callerMethod) {
-        if(!isConnectionValid()){
-            throw new RuntimeException(this.getClass().getName() + " -> " + callerMethod + "(): Invalid db connection ");
-        }
-    }
-
-    private boolean isConnectionValid(){
-        try {
-            return this.connection != null && !this.connection.isClosed();
-        } catch (SQLException e) {
-            return false;
-        }
-    }
 }
