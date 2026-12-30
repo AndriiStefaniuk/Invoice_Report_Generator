@@ -185,6 +185,38 @@ x     * @param verificationJSON String object in JSON format containing pending_
         }
     }
 
+
+    /**
+     * redirects the request to fetch the user settings for the authenticated user to Service class
+     * @param tokenJSON String object in JSON format containing token value
+     * @return UserSettingsResponseDto object representing the user settings, or null if input is invalid
+     */
+    public UserSettingsResponseDto getUserSettings(String tokenJSON) {
+        if (!isValidString(tokenJSON)) {
+            return null;
+        }
+
+        try {
+            JsonNode rootNode = objectMapper.readTree(tokenJSON);
+            String token = rootNode.path("token").asText();
+
+            return service.getUserSettings(token);
+
+        } catch (JsonProcessingException e) {
+            // TODO: notify client that the JSON format is invalid (HTTP 400)
+            throw new RuntimeException(e);
+        } catch (TokenExpiredException e) {
+            // TODO: suggest to sign in again
+            throw new RuntimeException(e);
+        } catch (IllegalArgumentException e) {
+            // TODO: notify client that token is invalid (HTTP 400)
+            throw new RuntimeException(e);
+        } catch (Exception e) {
+            // TODO: notify client "Server is currently unavailable, please try again later" (HTTP 500)
+            throw new RuntimeException(e);
+        }
+    }
+
     /**
      * redirects the request to save a new report to the Service class
      * @param reportDataJSON String object in JSON format containing token and IncomingReportDataDto
