@@ -19,7 +19,7 @@ import java.util.Objects;
  */
 public class InputValidator {
 
-    private FieldValidator fieldValidator;
+    private final FieldValidator fieldValidator;
 
     public InputValidator(){
         this.fieldValidator = new FieldValidator();

@@ -169,8 +169,8 @@ public class PendingRegistrationsTableManager {
     public int decrementAttemptsLeft(String pendingToken) {
 
         String sql = "UPDATE pending_registrations " +
-                "SET attempts_left = GREATEST(attempts_left - 1, 0) " +
-                "WHERE pending_token = ? " +
+                "SET attempts_left = attempts_left - 1 " +
+                "WHERE pending_token = ? AND attempts_left > 0 AND expires_at > NOW() " +
                 "RETURNING attempts_left";
 
         try (Connection connection = dataSource.getConnection();

@@ -110,15 +110,25 @@ public class ReportEntryTableManager {
                 // commit transaction and automatically release the advisory lock
                 connection.commit();
             } catch (Exception e) {
-                if (!(e instanceof ReportOverlapException))
-                    connection.rollback();
+                if (!(e instanceof ReportOverlapException)) {
+                    try {
+                        connection.rollback();
+                    } catch (SQLException rollbackEx) {
+                        e.addSuppressed(rollbackEx);
+                    }
+                }
 
                 if (e instanceof SQLException sqlEx && "23505".equals(sqlEx.getSQLState())) {
                     throw new ReportOverlapException("ReportEntryTableManager -> saveReportData(): " + "Report period already exists");
                 }
                 throw e;
             } finally {
-                connection.setAutoCommit(true);
+                try {
+                    connection.setAutoCommit(true);
+                } catch (SQLException e) {
+                    // connection is likely broken/closed
+                    // HikariCP will discard it
+                }
             }
         } catch (SQLException | JsonProcessingException e) {
             throw new RuntimeException(e);
@@ -317,75 +327,6 @@ public class ReportEntryTableManager {
         }
         // take required number of steps (add or subtrack days) to get to the Monday of the week
         return rawDate.plusDays(steps);
-    }
-
-
-    /**
-     * checks if the report period is valid.
-     * Checks if the period of two weeks, starting from periodStartDate (Monday),
-     * is not covered in any other reports and does not end in the future
-     * @param userId int object representing user id to look the reports for
-     * @param periodStartDate LocalDate object representing the first day of two week report period (has to be Monday)
-     * @return true if not even a single day (two weeks starting from periodStartDate)
-     * is covered by other reports or is in the future, false otherwise
-     */
-    private boolean isRangeValid(int userId, LocalDate periodStartDate){
-        // periodStartDate has to be Monday
-        if(!isMonday(periodStartDate)){
-            throw new RuntimeException("ReportEntryTableManager -> isRangeValid(): periodStartDate should be Monday");
-        }
-
-        // if period ends in the future
-        // plus 13 days because period starts on Monday and ends on Sunday of next week
-        if (periodStartDate.plusDays(13).isAfter(LocalDate.now())) {
-            return false;
-        }
-
-        // check if report with exact same two week period, starting at periodStartDate (Monday), exists
-        if(isRangeCovered(userId, periodStartDate)) {
-            return false;
-        }
-
-        // check if the report, starting previous week Monday exists where
-        // first half of two week report starting from periodStartDate (new report I am trying to insert) is covered by existing report
-        else if(isRangeCovered(userId, periodStartDate.minusDays(7))) {
-            return false;
-        }
-
-        // check if the report, starting next week Monday exists where
-        // second half of two week report starting from periodStartDate (new report I am trying to insert) is covered by existing report
-        else return !isRangeCovered(userId, periodStartDate.plusDays(7));
-
-    }
-
-    /**
-     * checks if record with provided period exists in database for specified user
-     * @param userId int object representing the user
-     * @param periodStartDate LocalDate object representing the first day (Monday) of two week period stored in database
-     * @return true if the entry with same range exists, false otherwise
-     * @throws RuntimeException if the periodStartDate provided is not Monday
-     */
-    private boolean isRangeCovered(int userId, LocalDate periodStartDate){
-        if(!isMonday(periodStartDate)) throw new RuntimeException("ReportEntryTableManager -> isRangeCovered(): periodStartDate is not Monday");
-
-        String sql = "SELECT 1 FROM report_entries WHERE user_id = ? AND period_start_date = ?";
-
-        try (Connection connection = dataSource.getConnection();
-             PreparedStatement preparedStatement = connection.prepareStatement(sql)) {
-
-            preparedStatement.setInt(1, userId);
-            preparedStatement.setDate(2, Date.valueOf(periodStartDate));
-
-            try (ResultSet resultSet = preparedStatement.executeQuery()) {
-                if (resultSet.next()) { // at least one result was retrieved,
-                    // report with same period start date exists in database
-                    return true;
-                }
-            }
-            return false;
-        } catch (SQLException e) {
-            throw new RuntimeException(e);
-        }
     }
 
 

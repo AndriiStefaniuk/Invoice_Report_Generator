@@ -29,14 +29,14 @@ import java.util.List;
  */
 public class Service {
 
-    private UserTableManager userTableManager;
-    private ReportEntryTableManager reportEntryTableManager;
-    private TokenTableManager tokenTableManager;
-    private PendingRegistrationsTableManager pendingRegistrationsTableManager;
-    private VerificationCodeGenerator verificationCodeGenerator;
-    private EmailSender emailSender;
-    private TokenGenerator tokenGenerator;
-    private InputValidator inputValidator;
+    private final UserTableManager userTableManager;
+    private final ReportEntryTableManager reportEntryTableManager;
+    private final TokenTableManager tokenTableManager;
+    private final PendingRegistrationsTableManager pendingRegistrationsTableManager;
+    private final VerificationCodeGenerator verificationCodeGenerator;
+    private final EmailSender emailSender;
+    private final TokenGenerator tokenGenerator;
+    private final InputValidator inputValidator;
 
 
     public Service(UserTableManager userTableManager,
@@ -119,7 +119,14 @@ public class Service {
         String storedCode = pendingRegistrationsTableManager.getVerificationCode(validToken);
         if (storedCode == null || !storedCode.equals(validCode)) {
             int remaining = pendingRegistrationsTableManager.decrementAttemptsLeft(validToken);
-            if (remaining <= 0) {
+            if (remaining == -1) {
+                if (pendingRegistrationsTableManager.isPendingExpired(validToken)) {
+                    pendingRegistrationsTableManager.deletePendingRegistration(validToken);
+                    throw new TokenExpiredException("Service -> verifyEmailAndSignUp(): verification code expired");
+                }
+                throw new VerificationAttemptsExceededException("Service -> verifyEmailAndSignUp(): no verification attempts left");
+            }
+            if (remaining == 0) {
                 throw new VerificationAttemptsExceededException("Service -> verifyEmailAndSignUp(): invalid code, account verification is now blocked");
             }
             throw new InvalidVerificationCodeException("Service -> verifyEmailAndSignUp(): invalid code", remaining);

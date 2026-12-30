@@ -22,12 +22,12 @@ import java.util.List;
 public class RequestHandler {
 
     private final Service service;
-    private ObjectMapper objectMapper;
+    private final ObjectMapper objectMapper;
 
 
     public RequestHandler(Service service) {
         this.service = service;
-        configureObjectMapper();
+        this.objectMapper = createConfiguredObjectMapper();
     }
 
     /**
@@ -368,11 +368,12 @@ x     * @param verificationJSON String object in JSON format containing pending_
      * - ignoring unknown properties from JSON response
      * - indented output for easier reading
      */
-    private void configureObjectMapper(){
-        objectMapper = new ObjectMapper();
-        objectMapper.registerModule(new JavaTimeModule());
-        objectMapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
-        objectMapper.enable(SerializationFeature.INDENT_OUTPUT);
+    private ObjectMapper createConfiguredObjectMapper() {
+        ObjectMapper mapper = new ObjectMapper();
+        mapper.registerModule(new JavaTimeModule());
+        mapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
+        mapper.enable(SerializationFeature.INDENT_OUTPUT);
+        return mapper;
     }
     /**
      * checks if string is not null and not blank
