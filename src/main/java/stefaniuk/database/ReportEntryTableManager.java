@@ -3,6 +3,7 @@ package stefaniuk.database;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.stereotype.Repository;
 import stefaniuk.data.IncomingReportDataDto;
 import stefaniuk.data.OutgoingReportDataDto;
 import stefaniuk.data.SiteWorkDto;
@@ -20,6 +21,7 @@ import java.util.List;
 /**
  * meant to handle queries related to report_entries table in database
  */
+@Repository
 public class ReportEntryTableManager {
 
     private final DataSource dataSource;

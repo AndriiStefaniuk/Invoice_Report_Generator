@@ -1,5 +1,6 @@
 package stefaniuk.database;
 
+import org.springframework.stereotype.Repository;
 import stefaniuk.data.SignInDto;
 import stefaniuk.data.UserRegistrationDto;
 import stefaniuk.data.UserSettings;
@@ -15,6 +16,7 @@ import java.sql.SQLException;
 /**
  * dedicated to handle queries related to user table in database
  */
+@Repository
 public class UserTableManager {
 
     private final DataSource dataSource;

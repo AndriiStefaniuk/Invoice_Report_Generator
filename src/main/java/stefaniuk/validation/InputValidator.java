@@ -1,5 +1,6 @@
 package stefaniuk.validation;
 
+import org.springframework.stereotype.Component;
 import stefaniuk.data.IncomingReportDataDto;
 import stefaniuk.data.SignInDto;
 import stefaniuk.data.SiteWorkDto;
@@ -17,6 +18,7 @@ import java.util.Objects;
  * (such as, sign-up data, user settings, and report payloads).
  * Enforces required-field checks and composes individual rules from FieldValidators
  */
+@Component
 public class InputValidator {
 
     private final FieldValidator fieldValidator;

@@ -1,5 +1,7 @@
 package stefaniuk.database;
 
+import org.springframework.stereotype.Repository;
+
 import javax.sql.DataSource;
 import java.sql.*;
 import java.time.LocalDateTime;
@@ -8,6 +10,7 @@ import java.time.ZoneOffset;
 /**
  * used to deal with token table from database
  */
+@Repository
 public class TokenTableManager {
 
     private final DataSource dataSource;

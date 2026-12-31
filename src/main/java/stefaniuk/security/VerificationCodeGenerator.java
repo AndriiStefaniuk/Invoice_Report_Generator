@@ -1,10 +1,13 @@
 package stefaniuk.security;
 
+import org.springframework.stereotype.Component;
+
 import java.security.SecureRandom;
 
 /**
  * helper class designed to generate the random, 6-digit alphanumeric confirmation code
  */
+@Component
 public class VerificationCodeGenerator {
 
     private final String ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";

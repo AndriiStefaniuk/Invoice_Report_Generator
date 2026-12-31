@@ -1,5 +1,6 @@
 package stefaniuk.controller;
 
+import org.springframework.stereotype.Service;
 import stefaniuk.data.*;
 import stefaniuk.database.ReportEntryTableManager;
 import stefaniuk.database.TokenTableManager;
@@ -21,7 +22,8 @@ import java.util.List;
 /**
  * class executing user requests, defines main logic what happens
  */
-public class Service {
+@Service
+public class AppService {
 
     private final UserTableManager userTableManager;
     private final ReportEntryTableManager reportEntryTableManager;
@@ -33,13 +35,14 @@ public class Service {
     private final InputValidator inputValidator;
 
 
-    public Service(UserTableManager userTableManager,
-                   TokenTableManager tokenTableManager,
-                   ReportEntryTableManager reportEntryTableManager,
-                   PendingRegistrationsTableManager pendingRegistrationsTableManager,
-                   VerificationCodeGenerator verificationCodeGenerator,
-                   EmailSender emailSender, TokenGenerator tokenGenerator,
-                   InputValidator inputValidator) {
+    public AppService(UserTableManager userTableManager,
+                      TokenTableManager tokenTableManager,
+                      ReportEntryTableManager reportEntryTableManager,
+                      PendingRegistrationsTableManager pendingRegistrationsTableManager,
+                      VerificationCodeGenerator verificationCodeGenerator,
+                      EmailSender emailSender,
+                      TokenGenerator tokenGenerator,
+                      InputValidator inputValidator) {
         this.userTableManager = userTableManager;
         this.tokenTableManager = tokenTableManager;
         this.reportEntryTableManager = reportEntryTableManager;

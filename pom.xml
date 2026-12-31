@@ -38,6 +38,12 @@
             <artifactId>spring-boot-starter-web</artifactId>
         </dependency>
 
+        <!-- Spring Boot DB -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-jdbc</artifactId>
+        </dependency>
+
         <!-- PostgreSQL database dependency (version managed by Spring Boot) -->
         <dependency>
             <groupId>org.postgresql</groupId>
@@ -72,11 +78,6 @@
             <version>1.6.2</version>
         </dependency>
 
-        <!-- ConnectionPool implementation (version managed by Spring Boot) -->
-        <dependency>
-            <groupId>com.zaxxer</groupId>
-            <artifactId>HikariCP</artifactId>
-        </dependency>
     </dependencies>
 
     <build>

@@ -2,7 +2,7 @@ package stefaniuk.controller;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.*;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import org.springframework.web.bind.annotation.*;
 import stefaniuk.data.*;
 import stefaniuk.exceptions.*;
 
@@ -12,15 +12,17 @@ import java.util.List;
 /**
  * end point class used to handle incoming requests from user and redirect them to Service class (class executor)
  */
+@RestController
+@RequestMapping("/api")
 public class RequestHandler {
 
-    private final Service service;
+    private final AppService appService;
     private final ObjectMapper objectMapper;
 
 
-    public RequestHandler(Service service) {
-        this.service = service;
-        this.objectMapper = createConfiguredObjectMapper();
+    public RequestHandler(AppService appService, ObjectMapper objectMapper) {
+        this.appService = appService;
+        this.objectMapper = objectMapper;
     }
 
     /**
@@ -28,13 +30,14 @@ public class RequestHandler {
      * @param userDataJSON String object in JSON format containing UserRegistrationDto object
      * @return String object representing the temporary pending token for email verification
      */
-    public String signUp(String userDataJSON){
-        if(!isValidString(userDataJSON)){
+    @PostMapping("/auth/sign-up")
+    public String signUp(@RequestBody String userDataJSON){
+        if(isValidString(userDataJSON)){
             return null;
         }
         try {
             UserRegistrationDto userData = objectMapper.readValue(userDataJSON, UserRegistrationDto.class);
-            return service.signUp(userData);
+            return appService.signUp(userData);
 
         } catch (JsonProcessingException e) {
             // TODO: notify client that the JSON format is invalid (HTTP 400)
@@ -59,8 +62,9 @@ public class RequestHandler {
 x     * @param verificationJSON String object in JSON format containing pending_token and code
      * @return SignInResponseDto object representing the auth token and user settings after successful sign up
      */
-    public SignInResponseDto verifyEmail(String verificationJSON){
-        if (!isValidString(verificationJSON)) {
+    @PostMapping("/auth/verify-email")
+    public SignInResponseDto verifyEmail(@RequestBody String verificationJSON){
+        if (isValidString(verificationJSON)) {
             return null;
         }
         try {
@@ -78,7 +82,7 @@ x     * @param verificationJSON String object in JSON format containing pending_
             String pendingToken = tokenNode.asText();
             String code = codeNode.asText();
 
-            return service.verifyEmailAndSignUp(pendingToken, code);
+            return appService.verifyEmailAndSignUp(pendingToken, code);
 
         } catch (JsonProcessingException e) {
             // TODO: notify client that the JSON format is invalid (HTTP 400)
@@ -110,8 +114,9 @@ x     * @param verificationJSON String object in JSON format containing pending_
      * @param pendingTokenJSON String object in JSON format containing pending_token
      * @return boolean representing whether the resend operation was successful or not
      */
-    public boolean resendVerificationCode(String pendingTokenJSON) {
-        if (!isValidString(pendingTokenJSON)) {
+    @PostMapping("/auth/resend-code")
+    public boolean resendVerificationCode(@RequestBody  String pendingTokenJSON) {
+        if (isValidString(pendingTokenJSON)) {
             return false;
         }
 
@@ -122,7 +127,7 @@ x     * @param verificationJSON String object in JSON format containing pending_
             }
 
             String pendingToken = rootNode.get("pending_token").asText();
-            service.resendVerificationCode(pendingToken);
+            appService.resendVerificationCode(pendingToken);
             return true;
 
         } catch (JsonProcessingException e) {
@@ -149,13 +154,14 @@ x     * @param verificationJSON String object in JSON format containing pending_
      * @param signInDataJSON String object in JSON format containing SignInDto object
      * @return SignInResponseDto object representing the token (generated for the user) and user settings
      */
-    public SignInResponseDto signIn(String signInDataJSON){
-        if(!isValidString(signInDataJSON)){
+    @PostMapping("/auth/sign-in")
+    public SignInResponseDto signIn(@RequestBody String signInDataJSON){
+        if(isValidString(signInDataJSON)){
             return null;
         }
         try {
             SignInDto signInData = objectMapper.readValue(signInDataJSON, SignInDto.class);
-            return service.signIn(signInData);
+            return appService.signIn(signInData);
             //TODO: display the main page to user
 
         } catch (JsonProcessingException e) {
@@ -179,8 +185,9 @@ x     * @param verificationJSON String object in JSON format containing pending_
      * @param updatedUserDataJSON String object in JSON format containing user's token and
      *                            the UserRegistrationDto containing the updated user data
      */
-    public UserSettingsResponseDto updateUserSettings(String updatedUserDataJSON){
-        if(!isValidString(updatedUserDataJSON)){
+    @PostMapping("/user/settings/update")
+    public UserSettingsResponseDto updateUserSettings(@RequestBody  String updatedUserDataJSON){
+        if(isValidString(updatedUserDataJSON)){
             return null;
         }
 
@@ -203,7 +210,7 @@ x     * @param verificationJSON String object in JSON format containing pending_
         // update the data in the database
         try {
             // TODO send updated the settings to client
-            return service.updateUserSettings(token, updatedUserData);
+            return appService.updateUserSettings(token, updatedUserData);
 
         } catch(TokenExpiredException e){
             // TODO suggest to sign in again
@@ -223,8 +230,9 @@ x     * @param verificationJSON String object in JSON format containing pending_
      * @param tokenJSON String object in JSON format containing token value
      * @return UserSettingsResponseDto object representing the user settings, or null if input is invalid
      */
-    public UserSettingsResponseDto getUserSettings(String tokenJSON) {
-        if (!isValidString(tokenJSON)) {
+    @PostMapping("/user/settings")
+    public UserSettingsResponseDto getUserSettings(@RequestBody String tokenJSON) {
+        if (isValidString(tokenJSON)) {
             return null;
         }
 
@@ -232,7 +240,7 @@ x     * @param verificationJSON String object in JSON format containing pending_
             JsonNode rootNode = objectMapper.readTree(tokenJSON);
             String token = rootNode.path("token").asText();
 
-            return service.getUserSettings(token);
+            return appService.getUserSettings(token);
 
         } catch (JsonProcessingException e) {
             // TODO: notify client that the JSON format is invalid (HTTP 400)
@@ -254,8 +262,9 @@ x     * @param verificationJSON String object in JSON format containing pending_
      * @param reportDataJSON String object in JSON format containing token and IncomingReportDataDto
      * @return Boolean object representing whether the saving operation was successful or not
      */
-    public boolean saveReport(String reportDataJSON){
-        if(!isValidString(reportDataJSON)){
+    @PostMapping("/report/save")
+    public boolean saveReport(@RequestBody String reportDataJSON){
+        if(isValidString(reportDataJSON)){
             return false;
         }
 
@@ -265,7 +274,7 @@ x     * @param verificationJSON String object in JSON format containing pending_
             JsonNode reportNode = rootNode.get("report_data");
             IncomingReportDataDto reportData = objectMapper.treeToValue(reportNode, IncomingReportDataDto.class);
 
-            service.saveReport(token, reportData);
+            appService.saveReport(token, reportData);
             return true;
 
         } catch (JsonProcessingException e) {
@@ -292,8 +301,9 @@ x     * @param verificationJSON String object in JSON format containing pending_
      * @param incomingDataJSON String object in JSON format containing token and the start date of the report
      * @return byte array containing the generated Excel report (.xlsx), or null if incoming JSON string is invalid
      */
-    public byte[] generateReport(String incomingDataJSON) {
-        if (!isValidString(incomingDataJSON)) {
+    @PostMapping("/report/generate")
+    public byte[] generateReport(@RequestBody String incomingDataJSON) {
+        if (isValidString(incomingDataJSON)) {
             return null;
         }
 
@@ -302,7 +312,7 @@ x     * @param verificationJSON String object in JSON format containing pending_
             String token = rootNode.path("token").asText();
             LocalDate periodStartDate = objectMapper.convertValue(rootNode.path("report_start_date"), LocalDate.class);
 
-            return service.generateReport(token, periodStartDate);
+            return appService.generateReport(token, periodStartDate);
 
         } catch (JsonProcessingException e) {
             // TODO: notify client that the JSON format is invalid (HTTP 400)
@@ -329,8 +339,9 @@ x     * @param verificationJSON String object in JSON format containing pending_
      *                          and updated report in IncomingReportDataDto object
      * @return boolean representing whether the updating operation was successful or not
      */
-    public boolean updateReport(String updatedReportJSON){
-        if(!isValidString(updatedReportJSON)){
+    @PostMapping("/report/update")
+    public boolean updateReport(@RequestBody String updatedReportJSON){
+        if(isValidString(updatedReportJSON)){
             return false;
         }
 
@@ -341,7 +352,7 @@ x     * @param verificationJSON String object in JSON format containing pending_
             JsonNode reportNode = rootNode.get("updated_report_data");
             IncomingReportDataDto updatedData = objectMapper.treeToValue(reportNode, IncomingReportDataDto.class);
 
-            service.updateReport(token, initialDate, updatedData);
+            appService.updateReport(token, initialDate, updatedData);
 
             return true;
 
@@ -366,8 +377,9 @@ x     * @param verificationJSON String object in JSON format containing pending_
      * @param incomingDataJSON String object in JSON format containing token and the start date of report to delete
      * @return boolean representing whether the deletion operation was successful or not
      */
-    public boolean deleteReport(String incomingDataJSON){
-        if(!isValidString(incomingDataJSON)){
+    @PostMapping("/report/delete")
+    public boolean deleteReport(@RequestBody String incomingDataJSON){
+        if(isValidString(incomingDataJSON)){
             return false;
         }
 
@@ -376,7 +388,7 @@ x     * @param verificationJSON String object in JSON format containing pending_
             String token = rootNode.path("token").asText();
             LocalDate periodStartDate = objectMapper.convertValue(rootNode.path("report_start_date"), LocalDate.class);
 
-            service.deleteReport(token, periodStartDate);
+            appService.deleteReport(token, periodStartDate);
             return true;
 
         } catch (JsonProcessingException e) {
@@ -400,8 +412,9 @@ x     * @param verificationJSON String object in JSON format containing pending_
      * @param tokenJSON String object in JSON format containing token value
      * @return List of OutgoingReportDataDto objects representing all reports stored in the database for specific user
      */
-    public List<OutgoingReportDataDto> getAllReportList(String tokenJSON){
-        if(!isValidString(tokenJSON)){
+    @PostMapping("/report/get-all")
+    public List<OutgoingReportDataDto> getAllReportList(@RequestBody String tokenJSON){
+        if(isValidString(tokenJSON)){
             return null;
         }
 
@@ -410,7 +423,7 @@ x     * @param verificationJSON String object in JSON format containing pending_
             String token = rootNode.path("token").asText();
 
             // TODO return the list off all reports as JSON
-            return service.getAllReportList(token);
+            return appService.getAllReportList(token);
 
         } catch (JsonProcessingException e) {
             // TODO: notify client that the JSON format is invalid (HTTP 400)
@@ -424,26 +437,12 @@ x     * @param verificationJSON String object in JSON format containing pending_
         }
     }
 
-
-    /**
-     * configures ObjectMapper object, providing some basic settings, such as
-     * - registering JavaTimeModule to handle dates and time correctly
-     * - ignoring unknown properties from JSON response
-     * - indented output for easier reading
-     */
-    private ObjectMapper createConfiguredObjectMapper() {
-        ObjectMapper mapper = new ObjectMapper();
-        mapper.registerModule(new JavaTimeModule());
-        mapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
-        mapper.enable(SerializationFeature.INDENT_OUTPUT);
-        return mapper;
-    }
     /**
      * checks if string is not null and not blank
      * @param string String object to validate
      * @return true if string is not null and not blank
      */
     private boolean isValidString(String string){
-        return string != null && !string.isBlank();
+        return string == null || string.isBlank();
     }
 }

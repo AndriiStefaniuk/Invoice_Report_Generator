@@ -2,6 +2,7 @@ package stefaniuk.database;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.stereotype.Repository;
 import stefaniuk.data.UserRegistrationDto;
 
 import javax.sql.DataSource;
@@ -12,6 +13,7 @@ import java.time.ZoneOffset;
 /**
  * dedicated to handle queries related to pending_registrations table in database
  */
+@Repository
 public class PendingRegistrationsTableManager {
 
     private final DataSource dataSource;
