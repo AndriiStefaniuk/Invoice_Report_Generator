@@ -7,7 +7,7 @@ import java.time.LocalDate;
 import java.util.List;
 
 /**
- - container class containing report data being sent to client
+ * container class containing report data being sent to client
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class OutgoingReportDataDto {
