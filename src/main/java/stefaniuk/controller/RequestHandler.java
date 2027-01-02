@@ -2,13 +2,13 @@ package stefaniuk.controller;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.*;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
+import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
 import stefaniuk.data.*;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 
 /**
  * end point class used to handle incoming requests from user and redirect them to Service class (class executor)
@@ -29,17 +29,17 @@ public class RequestHandler {
     /**
      * redirects the request to initiate sign up and send a verification code to Service class
      * @param userDataJSON String object in JSON format containing UserRegistrationDto object
-     * @return ResponseEntity with status 201 (Created) containing the temporary pending token for email verification
+     * @return ResponseEntity with status 201 (Created) containing PendingTokenResponseDto
      */
     @PostMapping("/auth/sign-up")
-    public ResponseEntity<String> signUp(@RequestBody String userDataJSON) throws JsonProcessingException {
-        if(isInvalidString(userDataJSON)){
+    public ResponseEntity<PendingTokenResponseDto> signUp(@RequestBody String userDataJSON) throws JsonProcessingException {
+        if (isInvalidString(userDataJSON)) {
             throw new IllegalArgumentException("Request body is empty or blank");
         }
         UserRegistrationDto userData = objectMapper.readValue(userDataJSON, UserRegistrationDto.class);
+        String pendingToken = appService.signUp(userData);
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(appService.signUp(userData));
-
+                .body(new PendingTokenResponseDto(pendingToken));
     }
 
 
@@ -173,8 +173,8 @@ x     * @param verificationJSON String object in JSON format containing pending_
     /**
      * redirects the request to generate an Excel report for an existing period to the Service class
      * @param incomingDataJSON String object in JSON format containing token and the start date of the report
-     * @return ResponseEntity with status 200 (Ok) containing byte array
-     *         containing the generated Excel report (.xlsx)
+     * @return ResponseEntity with status 200 (Ok), Excel Content-Type and attachment Content-Disposition headers,
+     *         containing the generated Excel report (.xlsx) byte array
      */
     @PostMapping("/report/generate")
     public ResponseEntity<byte[]> generateReport(@RequestBody String incomingDataJSON) throws JsonProcessingException {
@@ -187,8 +187,17 @@ x     * @param verificationJSON String object in JSON format containing pending_
         LocalDate periodStartDate = objectMapper.convertValue(
                 rootNode.path("report_start_date"), LocalDate.class);
 
+        byte[] reportBytes = appService.generateReport(token, periodStartDate);
+        String filename = "report_" + periodStartDate + ".xlsx";
+
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.parseMediaType(
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")); // official MIME type for .xlsx files
+        headers.setContentDisposition(ContentDisposition.attachment().filename(filename).build());
+
         return ResponseEntity.status(HttpStatus.OK)
-                .body(appService.generateReport(token, periodStartDate));
+                .headers(headers)
+                .body(reportBytes);
     }
 
 
