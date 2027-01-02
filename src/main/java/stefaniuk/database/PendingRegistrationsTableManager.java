@@ -8,9 +8,13 @@ import org.springframework.stereotype.Repository;
 import stefaniuk.data.UserRegistrationDto;
 
 import javax.sql.DataSource;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.sql.*;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.HexFormat;
 
 /**
  * dedicated to handle queries related to pending_registrations table in database
@@ -69,7 +73,7 @@ public class PendingRegistrationsTableManager {
             String userDataJson =  encryptIfPresent(objectMapper.writeValueAsString(userData));
             OffsetDateTime expiresAt = OffsetDateTime.now(ZoneOffset.UTC).plusMinutes(defaultExpirationMinutes);
 
-            preparedStatement.setString(1, pendingToken);
+            preparedStatement.setString(1, hashToken(pendingToken));
             preparedStatement.setString(2, trimOrNull(userData.getUserName()));
             preparedStatement.setString(3, userDataJson);
             preparedStatement.setString(4, encodeIfPresent(verificationCode.trim()));
@@ -97,7 +101,7 @@ public class PendingRegistrationsTableManager {
 
         try (Connection connection = dataSource.getConnection();
              PreparedStatement preparedStatement = connection.prepareStatement(sql)) {
-            preparedStatement.setString(1, pendingToken);
+            preparedStatement.setString(1, hashToken(pendingToken));
 
             try (ResultSet resultSet = preparedStatement.executeQuery()) {
                 if (resultSet.next()) {
@@ -124,7 +128,7 @@ public class PendingRegistrationsTableManager {
 
         try (Connection connection = dataSource.getConnection();
              PreparedStatement preparedStatement = connection.prepareStatement(sql)) {
-            preparedStatement.setString(1, pendingToken);
+            preparedStatement.setString(1, hashToken(pendingToken));
 
             try (ResultSet resultSet = preparedStatement.executeQuery()) {
                 if (resultSet.next()) {
@@ -157,7 +161,7 @@ public class PendingRegistrationsTableManager {
 
         try (Connection connection = dataSource.getConnection();
              PreparedStatement preparedStatement = connection.prepareStatement(sql)) {
-            preparedStatement.setString(1, pendingToken);
+            preparedStatement.setString(1, hashToken(pendingToken));
 
             try (ResultSet resultSet = preparedStatement.executeQuery()) {
                 if (resultSet.next()) {
@@ -188,7 +192,7 @@ public class PendingRegistrationsTableManager {
 
         try (Connection connection = dataSource.getConnection();
              PreparedStatement preparedStatement = connection.prepareStatement(sql)) {
-            preparedStatement.setString(1, pendingToken);
+            preparedStatement.setString(1, hashToken(pendingToken));
 
             try (ResultSet resultSet = preparedStatement.executeQuery()) {
                 if (resultSet.next()) {
@@ -214,7 +218,7 @@ public class PendingRegistrationsTableManager {
 
         try (Connection connection = dataSource.getConnection();
              PreparedStatement preparedStatement = connection.prepareStatement(sql)) {
-            preparedStatement.setString(1, pendingToken);
+            preparedStatement.setString(1, hashToken(pendingToken));
 
             try (ResultSet resultSet = preparedStatement.executeQuery()) {
                 if (resultSet.next()) {
@@ -241,7 +245,7 @@ public class PendingRegistrationsTableManager {
 
         try (Connection connection = dataSource.getConnection();
              PreparedStatement preparedStatement = connection.prepareStatement(sql)) {
-            preparedStatement.setString(1, pendingToken);
+            preparedStatement.setString(1, hashToken(pendingToken));
 
             int rowsDeleted = preparedStatement.executeUpdate();
             if (rowsDeleted == 1) {
@@ -284,7 +288,7 @@ public class PendingRegistrationsTableManager {
             preparedStatement.setString(1, encodeIfPresent(newVerificationCode.trim()));
             preparedStatement.setObject(2, newExpiresAt);
             preparedStatement.setInt(3, defaultMaxAttempts);
-            preparedStatement.setString(4, pendingToken);
+            preparedStatement.setString(4, hashToken(pendingToken));
 
             try (ResultSet resultSet = preparedStatement.executeQuery()) {
                 if (resultSet.next()) {
@@ -311,7 +315,7 @@ public class PendingRegistrationsTableManager {
 
         try (Connection connection = dataSource.getConnection();
              PreparedStatement preparedStatement = connection.prepareStatement(sql)) {
-            preparedStatement.setString(1, pendingToken);
+            preparedStatement.setString(1, hashToken(pendingToken));
 
             try (ResultSet resultSet = preparedStatement.executeQuery()) {
                 return resultSet.next();
@@ -384,4 +388,24 @@ public class PendingRegistrationsTableManager {
         return rawText == null || rawText.isBlank() ? null : passwordEncoder.encode(rawText);
     }
 
+
+    /**
+     * Hashes a raw token using SHA-256 so it can be safely stored and queried in the database.
+     * @param rawToken String representing the plaintext token to hash
+     * @return 64-character lowercase hexadecimal SHA-256 hash
+     * @throws IllegalArgumentException if rawToken is null or blank
+     * @throws IllegalStateException if the SHA-256 algorithm is not available
+     */
+    private String hashToken(String rawToken) {
+        if (rawToken == null || rawToken.isBlank()) {
+            throw new IllegalArgumentException("hashToken(): token must not be null or blank");
+        }
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            byte[] hashBytes = digest.digest(rawToken.getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(hashBytes);
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 algorithm not available", e);
+        }
+    }
 }
