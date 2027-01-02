@@ -2,6 +2,8 @@ package stefaniuk.database;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.security.crypto.encrypt.TextEncryptor;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Repository;
 import stefaniuk.data.UserRegistrationDto;
 
@@ -18,12 +20,18 @@ public class PendingRegistrationsTableManager {
 
     private final DataSource dataSource;
     private static final ObjectMapper objectMapper = new ObjectMapper();
+    private final PasswordEncoder passwordEncoder;
+    private final TextEncryptor textEncryptor;
 
     private final int defaultExpirationMinutes = 5;
     private final int defaultMaxAttempts = 3;
 
-    public PendingRegistrationsTableManager(DataSource dataSource) {
+    public PendingRegistrationsTableManager(DataSource dataSource,
+                                            PasswordEncoder passwordEncoder,
+                                            TextEncryptor textEncryptor) {
         this.dataSource = dataSource;
+        this.passwordEncoder = passwordEncoder;
+        this.textEncryptor = textEncryptor;
     }
 
 
@@ -40,14 +48,14 @@ public class PendingRegistrationsTableManager {
      */
     public void insertPendingRegistration(String pendingToken, UserRegistrationDto userData, String verificationCode) {
 
-        if (userData == null || !isValidString(userData.getUserName()) || !isValidString(verificationCode)) {
+        if (userData == null || isInvalidString(userData.getUserName()) || isInvalidString(verificationCode)) {
             throw new IllegalArgumentException("PendingRegistrationsTableManager -> insertPendingRegistration(): invalid arguments");
         }
 
         // ON CONFLICT (email) handles the case where the user clicks Sign Up again before finishing verification
         String sql = "INSERT INTO pending_registrations " +
                 "(pending_token, email, user_data_json, verification_code, expires_at, attempts_left, created_at) " +
-                "VALUES (?, ?, ?::jsonb, ?, ?, ?, NOW()) " +
+                "VALUES (?, ?, ?, ?, ?, ?, NOW()) " +
                 "ON CONFLICT (email) DO UPDATE SET " +
                 "pending_token = EXCLUDED.pending_token, " +
                 "user_data_json = EXCLUDED.user_data_json, " +
@@ -58,13 +66,13 @@ public class PendingRegistrationsTableManager {
 
         try (Connection connection = dataSource.getConnection();
              PreparedStatement preparedStatement = connection.prepareStatement(sql)) {
-            String userDataJson = objectMapper.writeValueAsString(userData);
+            String userDataJson =  encryptIfPresent(objectMapper.writeValueAsString(userData));
             OffsetDateTime expiresAt = OffsetDateTime.now(ZoneOffset.UTC).plusMinutes(defaultExpirationMinutes);
 
             preparedStatement.setString(1, pendingToken);
             preparedStatement.setString(2, trimOrNull(userData.getUserName()));
             preparedStatement.setString(3, userDataJson);
-            preparedStatement.setString(4, verificationCode.trim());
+            preparedStatement.setString(4, encodeIfPresent(verificationCode.trim()));
             preparedStatement.setObject(5, expiresAt);
             preparedStatement.setInt(6, defaultMaxAttempts);
 
@@ -80,7 +88,8 @@ public class PendingRegistrationsTableManager {
      * Precondition: token is non-null, 32 characters long, and alphanumeric
      *     (validated via FieldValidator#getValidOrNullToken())
      * @param pendingToken String object representing the temporary token given by client
-     * @return String object representing the stored verification code, or null if not found
+     * @return encoded (using PasswordEncoder) String object
+     *         representing the stored verification code, or null if not found
      * @throws RuntimeException when SQL fails
      */
     public String getVerificationCode(String pendingToken) {
@@ -119,10 +128,12 @@ public class PendingRegistrationsTableManager {
 
             try (ResultSet resultSet = preparedStatement.executeQuery()) {
                 if (resultSet.next()) {
-                    String userDataJson = resultSet.getString("user_data_json");
-                    if (userDataJson == null || userDataJson.isBlank()) {
+                    String encryptedJson = resultSet.getString("user_data_json");
+                    if (encryptedJson == null || encryptedJson.isBlank()) {
                         return null;
                     }
+
+                    String userDataJson = decryptIfPresent(encryptedJson);
                     return objectMapper.readValue(userDataJson, UserRegistrationDto.class);
                 }
             }
@@ -253,7 +264,7 @@ public class PendingRegistrationsTableManager {
      * @throws RuntimeException when SQL fails
      */
     public String refreshVerificationCode(String pendingToken, String newVerificationCode) {
-        if (!isValidString(newVerificationCode)) {
+        if (isInvalidString(newVerificationCode)) {
             throw new IllegalArgumentException("PendingRegistrationsTableManager -> refreshVerificationCode(): invalid verification code");
         }
 
@@ -270,7 +281,7 @@ public class PendingRegistrationsTableManager {
              PreparedStatement preparedStatement = connection.prepareStatement(sql)) {
             OffsetDateTime newExpiresAt = OffsetDateTime.now(ZoneOffset.UTC).plusMinutes(defaultExpirationMinutes);
 
-            preparedStatement.setString(1, newVerificationCode.trim());
+            preparedStatement.setString(1, encodeIfPresent(newVerificationCode.trim()));
             preparedStatement.setObject(2, newExpiresAt);
             preparedStatement.setInt(3, defaultMaxAttempts);
             preparedStatement.setString(4, pendingToken);
@@ -326,12 +337,51 @@ public class PendingRegistrationsTableManager {
     }
 
 
-    private boolean isValidString(String value) {
-        return value != null && !value.isBlank();
+    private boolean isInvalidString(String value) {
+        return value == null || value.isBlank();
     }
 
+
+    /**
+     * Returns trimmed string
+     * @param value String to trim
+     * @return Trimmed string or null if value is null
+     */
     private String trimOrNull(String value) {
         return (value == null) ? null : value.trim();
+    }
+
+
+    /**
+     * Returns encrypted string using the TextEncryptor
+     * Used for fields like user_data
+     * @param rawText String to encrypt
+     * @return Encrypted string or null if rawText is null or blank
+     */
+    private String encryptIfPresent(String rawText){
+        return rawText == null || rawText.isBlank() ? null : textEncryptor.encrypt(rawText);
+    }
+
+
+    /**
+     * Returns decrypted string using the TextEncryptor
+     * Used for fields like user_data
+     * @param encryptedText String to decrypt
+     * @return Decrypted string or null if encryptedText is null or blank
+     */
+    private String decryptIfPresent(String encryptedText){
+        return encryptedText == null || encryptedText.isBlank() ? null : textEncryptor.decrypt(encryptedText);
+    }
+
+
+    /**
+     * Returns encoded string using the PasswordEncoder
+     * Used for fields like verification code
+     * @param rawText String to encode
+     * @return Encoded string or null if rawText is null or black
+     */
+    private String encodeIfPresent(String rawText){
+        return rawText == null || rawText.isBlank() ? null : passwordEncoder.encode(rawText);
     }
 
 }

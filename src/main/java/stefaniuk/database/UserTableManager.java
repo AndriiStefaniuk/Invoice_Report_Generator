@@ -26,7 +26,9 @@ public class UserTableManager {
     private final TextEncryptor textEncryptor;
 
 
-    public UserTableManager(DataSource dataSource, PasswordEncoder passwordEncoder, TextEncryptor textEncryptor) {
+    public UserTableManager(DataSource dataSource,
+                            PasswordEncoder passwordEncoder,
+                            TextEncryptor textEncryptor) {
         this.dataSource = dataSource;
         this.passwordEncoder = passwordEncoder;
         this.textEncryptor = textEncryptor;

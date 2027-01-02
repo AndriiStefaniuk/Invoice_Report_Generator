@@ -1,5 +1,6 @@
 package stefaniuk.controller;
 
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import stefaniuk.data.*;
 import stefaniuk.database.ReportEntryTableManager;
@@ -33,6 +34,7 @@ public class AppService {
     private final EmailSender emailSender;
     private final TokenGenerator tokenGenerator;
     private final InputValidator inputValidator;
+    private final PasswordEncoder passwordEncoder;
 
 
     public AppService(UserTableManager userTableManager,
@@ -42,7 +44,8 @@ public class AppService {
                       VerificationCodeGenerator verificationCodeGenerator,
                       EmailSender emailSender,
                       TokenGenerator tokenGenerator,
-                      InputValidator inputValidator) {
+                      InputValidator inputValidator,
+                      PasswordEncoder passwordEncoder) {
         this.userTableManager = userTableManager;
         this.tokenTableManager = tokenTableManager;
         this.reportEntryTableManager = reportEntryTableManager;
@@ -51,6 +54,7 @@ public class AppService {
         this.emailSender = emailSender;
         this.tokenGenerator = tokenGenerator;
         this.inputValidator = inputValidator;
+        this.passwordEncoder = passwordEncoder;
     }
 
 
@@ -113,8 +117,9 @@ public class AppService {
             throw new VerificationAttemptsExceededException("Service -> verifyEmailAndSignUp(): no verification attempts left");
         }
 
-        String storedCode = pendingRegistrationsTableManager.getVerificationCode(validToken);
-        if (storedCode == null || !storedCode.equals(validCode)) {
+        String storedHash = pendingRegistrationsTableManager.getVerificationCode(validToken);
+
+        if (storedHash == null || !passwordEncoder.matches(validCode, storedHash)) {
             int remaining = pendingRegistrationsTableManager.decrementAttemptsLeft(validToken);
             if (remaining == -1) {
                 if (pendingRegistrationsTableManager.isPendingExpired(validToken)) {
