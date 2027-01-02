@@ -20,6 +20,8 @@ import stefaniuk.exceptions.*;
 public class GlobalExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
+
     /**
      * Handles IllegalArgumentException by sending the error status response
      * @return ResponseEntity with status 400 (Bad request) containing ErrorResponseDto object
@@ -154,6 +156,16 @@ public class GlobalExceptionHandler {
                 .body(new ErrorResponseDto(ApiErrorCode.INVALID_JSON));
     }
 
+
+    /**
+     * Handles IllegalStateException by sending the error status response
+     * @return ResponseEntity with status 500 (Internal Server Error) containing ErrorResponseDto object
+     */
+    @ExceptionHandler(IllegalStateException.class)
+    public ResponseEntity<ErrorResponseDto> handleIllegalStateException(){
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                .body(new ErrorResponseDto(ApiErrorCode.INTERNAL_ERROR));
+    }
 
     /**
      * Handles all unexpected Exception instances by logging the error and sending a generic 500 response

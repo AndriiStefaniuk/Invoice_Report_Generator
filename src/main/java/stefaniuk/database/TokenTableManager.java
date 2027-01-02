@@ -3,9 +3,13 @@ package stefaniuk.database;
 import org.springframework.stereotype.Repository;
 
 import javax.sql.DataSource;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.sql.*;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.util.HexFormat;
 
 /**
  * used to deal with token table from database
@@ -23,14 +27,13 @@ public class TokenTableManager {
 
     /**
      * creates a new row in tokens table
-     Precondition: token is non-null, 32 characters long, and alphanumeric
+     * Precondition: token is non-null, 32 characters long, and alphanumeric
      *     (validated via FieldValidator#getValidOrNullToken())
      * @param token  String object representing random set of alphaNumeric Characters related to specific user (encrypted userId)
      * @param userId int object representing user identifier in database, not encrypted
      *
      */
     public void insertToken(String token, int userId) {
-
         if (userId <= 0) {
             throw new IllegalArgumentException("TokenTableManager -> insertToken(): invalid arguments: \n"
                     + "userID: " + userId);
@@ -39,7 +42,7 @@ public class TokenTableManager {
         String sql = "INSERT INTO tokens (token, user_id) VALUES (?, ?)";
         try (Connection connection = dataSource.getConnection();
              PreparedStatement preparedStatement = connection.prepareStatement(sql)) {
-            preparedStatement.setString(1, token);
+            preparedStatement.setString(1, hashToken(token));
             preparedStatement.setInt(2, userId);
 
             if (preparedStatement.executeUpdate() == 1) {
@@ -67,7 +70,7 @@ public class TokenTableManager {
 
         try (Connection connection = dataSource.getConnection();
              PreparedStatement preparedStatement = connection.prepareStatement(sql)) {
-            preparedStatement.setString(1, token);
+            preparedStatement.setString(1, hashToken(token));
 
             try (ResultSet resultSet = preparedStatement.executeQuery()) {
                 if (resultSet.next()) {
@@ -99,6 +102,27 @@ public class TokenTableManager {
 
         } catch (SQLException e) {
             throw new RuntimeException(e);
+        }
+    }
+
+
+    /**
+     * Hashes a raw token using SHA-256
+     * @param rawToken String representing the plaintext token to hash
+     * @return 64-character lowercase hexadecimal SHA-256 hash
+     * @throws IllegalStateException if the SHA-256 algorithm is not available
+     * @throws IllegalArgumentException if rawToken is null or blank
+     */
+    private String hashToken(String rawToken) {
+        if (rawToken == null || rawToken.isBlank()) {
+            throw new IllegalArgumentException("TokenTableManager -> hashToken(): token must not be null or blank");
+        }
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            byte[] hashBytes = digest.digest(rawToken.getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(hashBytes);
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 algorithm not available", e);
         }
     }
 }
