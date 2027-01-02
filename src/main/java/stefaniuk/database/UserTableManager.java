@@ -1,5 +1,7 @@
 package stefaniuk.database;
 
+import org.springframework.security.crypto.encrypt.TextEncryptor;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Repository;
 import stefaniuk.data.SignInDto;
 import stefaniuk.data.UserRegistrationDto;
@@ -20,10 +22,14 @@ import java.sql.SQLException;
 public class UserTableManager {
 
     private final DataSource dataSource;
+    private final PasswordEncoder passwordEncoder;
+    private final TextEncryptor textEncryptor;
 
 
-    public UserTableManager(DataSource dataSource) {
+    public UserTableManager(DataSource dataSource, PasswordEncoder passwordEncoder, TextEncryptor textEncryptor) {
         this.dataSource = dataSource;
+        this.passwordEncoder = passwordEncoder;
+        this.textEncryptor = textEncryptor;
     }
 
     /**
@@ -43,19 +49,18 @@ public class UserTableManager {
         try (Connection connection = dataSource.getConnection();
              PreparedStatement preparedStatement = connection.prepareStatement(sql)) {
 
+            String encodedPassword = passwordEncoder.encode(userData.getPassword());
+
             preparedStatement.setString(1, trimOrNull(userData.getUserName()));
-            preparedStatement.setString(2, userData.getPassword());
-            preparedStatement.setString(3, trimOrNull(userData.getFullName()));
-            preparedStatement.setString(4, trimOrNull(userData.getHomeAddress()));
-            preparedStatement.setString(5, trimOrNull(userData.getHstNumber()));
+            preparedStatement.setString(2, encodedPassword);
+            preparedStatement.setString(3, encryptIfPresent(trimOrNull(userData.getFullName())));
+            preparedStatement.setString(4, encryptIfPresent(trimOrNull(userData.getHomeAddress())));
+            preparedStatement.setString(5, encryptIfPresent(trimOrNull(userData.getHstNumber())));
             preparedStatement.setDouble(6, userData.getHourlyRate());
-            preparedStatement.setString(7, trimOrNull(userData.getPhoneNumber()));
+            preparedStatement.setString(7, encryptIfPresent(trimOrNull(userData.getPhoneNumber())));
 
-            int rowsInserted = preparedStatement.executeUpdate();
+            preparedStatement.executeUpdate();
 
-            if(rowsInserted >= 1){
-                System.out.println("UserTableManager -> signUp(): added new user successfully");
-            }
         } catch (SQLException e) {
             //  23505 is PostgreSQL's code for violation of uniqueness (of user_name)
             if ("23505".equals(e.getSQLState())) {
@@ -78,21 +83,21 @@ public class UserTableManager {
             return -1;
         }
 
-        String sql = "SELECT id FROM users WHERE user_name = ? AND password = ?";
+        String sql = "SELECT id, password FROM users WHERE user_name = ?";
 
         try (Connection connection = dataSource.getConnection();
              PreparedStatement preparedStatement = connection.prepareStatement(sql)) {
-            // fills in all ? placeholders in sql String with values
-            preparedStatement.setString(1, trimOrNull(singInData.getUserName()));
-            preparedStatement.setString(2, singInData.getPassword());
 
-            // Executes the query to fetch the stored id of user with provided username and password
+            preparedStatement.setString(1, trimOrNull(singInData.getUserName()));
+
+            // Executes the query to fetch the stored id and password of user with provided username
             try (ResultSet resultSet = preparedStatement.executeQuery()) {
                 if(resultSet.next()){ // if pointer can move to actual data (if data exists)
-                    return resultSet.getInt("id");
-                } else{
-                    return -1;
+                    if (passwordEncoder.matches(singInData.getPassword(), resultSet.getString("password"))) {
+                        return resultSet.getInt("id");
+                    }
                 }
+                return -1;
             }
         } catch (SQLException e) {
             throw new RuntimeException(e);
@@ -107,7 +112,6 @@ public class UserTableManager {
      * @throws RuntimeException when SQL fails
      */
     public UserSettings fetchUserSettings(int id){
-        // getIDbyNameAndPassword() returns id -1 if no user found
         if (id <= 0) return null;
 
 
@@ -116,19 +120,17 @@ public class UserTableManager {
         try (Connection connection = dataSource.getConnection();
              PreparedStatement preparedStatement = connection.prepareStatement(sql)) {
 
-            // fills in ? placeholders in sql String with id values
             preparedStatement.setInt(1, id);
 
             try(ResultSet resultSet = preparedStatement.executeQuery()){
                 if(resultSet.next()){ // if pointer can move to actual data (if data exists)
 
                     return new UserSettings(id,
-                            resultSet.getString("full_name"),
-                            resultSet.getString("phone_number"),
-                            resultSet.getString("home_address"),
-                            resultSet.getString("hst_number"),
+                            decryptIfPresent(resultSet.getString("full_name")),
+                            decryptIfPresent(resultSet.getString("phone_number")),
+                            decryptIfPresent(resultSet.getString("home_address")),
+                            decryptIfPresent(resultSet.getString("hst_number")),
                             resultSet.getDouble("hourly_rate"));
-
                 } else {
                     return null;
                 }
@@ -139,7 +141,6 @@ public class UserTableManager {
     }
 
 
-
     /**
      * fetches the user settings for user with corresponding id (id passed as argument)
      * used when fetching user settings to send them to the client
@@ -148,7 +149,6 @@ public class UserTableManager {
      * @throws RuntimeException when SQL fails
      */
     public UserSettingsResponseDto fetchUserSettingsDto(int id){
-        // getIDbyNameAndPassword() returns id -1 if no user found
         if (id <= 0) return null;
 
 
@@ -157,17 +157,16 @@ public class UserTableManager {
         try (Connection connection = dataSource.getConnection();
              PreparedStatement preparedStatement = connection.prepareStatement(sql)) {
 
-            // fills in ? placeholders in sql String with id values
             preparedStatement.setInt(1, id);
 
             try(ResultSet resultSet = preparedStatement.executeQuery()){
                 if(resultSet.next()){
                     String userName = resultSet.getString("user_name");
                     UserSettings settings = new UserSettings(id,
-                            resultSet.getString("full_name"),
-                            resultSet.getString("phone_number"),
-                            resultSet.getString("home_address"),
-                            resultSet.getString("hst_number"),
+                            decryptIfPresent(resultSet.getString("full_name")),
+                            decryptIfPresent(resultSet.getString("phone_number")),
+                            decryptIfPresent(resultSet.getString("home_address")),
+                            decryptIfPresent(resultSet.getString("hst_number")),
                             resultSet.getDouble("hourly_rate"));
 
                     return new UserSettingsResponseDto(userName, settings);
@@ -181,7 +180,6 @@ public class UserTableManager {
     }
 
 
-
     /**
      * updates existing row for the user in the users table in database
      * @param userID unique ID for the user for who you change data
@@ -190,25 +188,23 @@ public class UserTableManager {
      * @throws RuntimeException when SQL fails
      */
     public void updateUserSettings(int userID, UserRegistrationDto userData){
-        if (userData == null || userID <= 0 || userData.getPassword() == null || userData.getPassword().isBlank()) {
-            throw new IllegalArgumentException("UserTableManager -> updateUserSettings(): null inputs, blank password, or invalid userId");
+        if (userData == null || userID <= 0) {
+            throw new IllegalArgumentException("UserTableManager -> updateUserSettings(): null inputs or invalid userId");
         }
 
-
-        String sql = "UPDATE users SET user_name = ?, password = ?, full_name = ?," +
+        String sql = "UPDATE users SET full_name = ?," +
                 " home_address = ?, hst_number = ?, hourly_rate = ? , phone_number = ? WHERE id = ?";
 
         try (Connection connection = dataSource.getConnection();
              PreparedStatement preparedStatement = connection.prepareStatement(sql)) {
+
             // fills in ? placeholders in sql String with  values
-            preparedStatement.setString(1, trimOrNull(userData.getUserName()));
-            preparedStatement.setString(2, userData.getPassword()); // leave password untouched
-            preparedStatement.setString(3, trimOrNull(userData.getFullName()));
-            preparedStatement.setString(4, trimOrNull(userData.getHomeAddress()));
-            preparedStatement.setString(5, trimOrNull(userData.getHstNumber()));
-            preparedStatement.setDouble(6, userData.getHourlyRate());
-            preparedStatement.setString(7, trimOrNull(userData.getPhoneNumber()));
-            preparedStatement.setInt(8, userID);
+            preparedStatement.setString(1, encryptIfPresent(trimOrNull(userData.getFullName())));
+            preparedStatement.setString(2, encryptIfPresent(trimOrNull(userData.getHomeAddress())));
+            preparedStatement.setString(3, encryptIfPresent(trimOrNull(userData.getHstNumber())));
+            preparedStatement.setDouble(4, userData.getHourlyRate());
+            preparedStatement.setString(5, encryptIfPresent(trimOrNull(userData.getPhoneNumber())));
+            preparedStatement.setInt(6, userID);
 
             preparedStatement.executeUpdate();
 
@@ -216,6 +212,7 @@ public class UserTableManager {
             throw new RuntimeException(sqlException);
         }
     }
+
 
     /**
      * checks whether the user already exists in the database
@@ -233,7 +230,6 @@ public class UserTableManager {
         try (Connection connection = dataSource.getConnection();
              PreparedStatement preparedStatement = connection.prepareStatement(sql)) {
 
-            // fills in ? placeholders in sql String with values
             preparedStatement.setString(1, trimOrNull(userData.getUserName()));
 
             try (ResultSet resultSet = preparedStatement.executeQuery()) {
@@ -249,8 +245,34 @@ public class UserTableManager {
         return false;
     }
 
+
+    /**
+     * Returns trimmed string
+     * @param value String to trim
+     * @return Trimmed string or null if value is null
+     */
     private String trimOrNull(String value) {
         return (value == null) ? null : value.trim();
+    }
+
+
+    /**
+     * Returns encrypted string using the TextEncryptor
+     * @param rawText String to encrypt
+     * @return Encrypted string or null if rawText is null or blank
+     */
+    private String encryptIfPresent(String rawText){
+        return rawText == null || rawText.isBlank() ? null : textEncryptor.encrypt(rawText);
+    }
+
+
+    /**
+     * Returns decrypted string using the TextEncryptor
+     * @param encryptedText String to decrypt
+     * @return Decrypted string or null if encryptedText is null or blank
+     */
+    private String decryptIfPresent(String encryptedText){
+        return encryptedText == null || encryptedText.isBlank() ? null : textEncryptor.decrypt(encryptedText);
     }
 
 }
